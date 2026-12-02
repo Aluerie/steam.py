@@ -1,7 +1,31 @@
 version: 2
 
+# one pull request with everything, every 3 months
+multi-ecosystem-groups:
+  dependencies:
+    schedule:
+      interval: quarterly # same days as update-dota2-protobufs.yml
+      time: "06:45"
+    commit-message:
+      prefix: "⬆️ "
+
 updates:
+  - package-ecosystem: uv
+    directory: "/"
+    patterns: ["*"]
+    multi-ecosystem-group: dependencies
+    # this is a library, so don't raise the minimum versions when the current range already allows the new one
+    versioning-strategy: increase-if-necessary
+    ignore:
+      # pinned to an exact beta that all the generated protobufs rely on, upgrade it by hand
+      - dependency-name: betterproto
+
   - package-ecosystem: github-actions
     directory: "/"
-    schedule:
-      interval: quarterly
+    patterns: ["*"]
+    multi-ecosystem-group: dependencies
+
+  - package-ecosystem: pre-commit
+    directory: "/"
+    patterns: ["*"]
+    multi-ecosystem-group: dependencies
