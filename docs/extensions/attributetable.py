@@ -31,7 +31,6 @@ import re
 from contextlib import AbstractAsyncContextManager, asynccontextmanager
 from typing import TYPE_CHECKING, Any, ClassVar, NamedTuple
 
-import sphinxcontrib_trio
 from docutils import nodes
 from sphinx import addnodes
 from sphinx.locale import _
@@ -71,8 +70,7 @@ class attributetable_item(nodes.Part, nodes.Element):
 
 
 def visit_attributetable_node(self: HTMLTranslator, node: attributetable) -> None:
-    class_ = node["python-class"]
-    self.body.append(f'<div class="py-attribute-table" data-move-to-id="{class_}">')
+    self.body.append('<div class="py-attribute-table">')
 
 
 def visit_attributetablecolumn_node(self: HTMLTranslator, node: attributetablecolumn) -> None:
@@ -195,7 +193,14 @@ def process_attributetable(app: Sphinx, doctree: nodes.Node, fromdocname: str) -
     env = app.builder.env
 
     lookup = build_lookup_table(env)
-    for node in doctree.traverse(attributetableplaceholder):
+    contents = {
+        id: desc[-1]
+        for desc in doctree.findall(addnodes.desc)
+        for signature in desc.findall(addnodes.desc_signature)
+        if signature.parent is desc
+        for id in signature["ids"]
+    }
+    for node in list(doctree.findall(attributetableplaceholder)):
         modulename, classname, fullname = node["python-module"], node["python-class"], node["python-full-name"]
         groups = get_class_results(lookup, modulename, classname, fullname)
         table = attributetable("")
@@ -204,12 +209,11 @@ def process_attributetable(app: Sphinx, doctree: nodes.Node, fromdocname: str) -
                 continue
             table.append(class_results_to_node(label, sorted(subitems, key=lambda c: c.label)))
 
-        table["python-class"] = fullname
-
-        if not table:
-            node.replace_self([])
+        if table and fullname in contents:  # show it inside of the class body, above the description
+            node.parent.remove(node)
+            contents[fullname].insert(0, table)
         else:
-            node.replace_self([table])
+            node.replace_self([table] if table else [])
 
 
 ACM_CODE = asynccontextmanager(Any).__code__

@@ -35,7 +35,7 @@ dependencies = [
 ]
 
 [project.urls]
-Documentation = "https://steam-py.github.io/docs/latest"
+Documentation = "https://aluerie-steam-py.readthedocs.io"
 Code = "https://github.com/Gobot1234/steam.py"
 "Bug Tracker" = "https://github.com/Gobot1234/steam.py/issues"
 
@@ -46,15 +46,10 @@ speedups = [
     "orjson>=3.6.8,<4",
 ]
 docs = [
-    "sphinx>=7,<8",
-    "myst-parser>=2,<3",
-    "sphinxcontrib-trio>=1.1.2,<2",
-    "sphinx-copybutton>=0.5.0,<0.6",
-    "sphinx-codeautolink>=0.15,<0.16",
-    "csscompressor>=0.9.5,<0.10",
-    "htmlmin>=0.1.12,<0.2",
-    "rjsmin>=1.2.0,<2",
-    "click>=8.1.6,<9",
+    "sphinx>=9.2,<10",
+    "shibuya>=2026.7.12",
+    "myst-parser>=5.2,<6",
+    "sphinx-copybutton>=0.5.2,<0.6",
 ]
 examples = [
     "discord.py>=2,<3",
@@ -89,8 +84,8 @@ include = ["steam", "hatch_build.py"]
 path = "hatch_build.py"
 
 [tool.uv]
-# htmlmin is sdist-only and its build imports cgi (removed in 3.13), so tell uv its metadata instead of building it
-dependency-metadata = [{ name = "htmlmin", version = "0.1.12", requires-dist = [] }]
+# sphinx 9.2 needs a newer Python than the library itself
+dependency-groups = { docs = { requires-python = ">=3.13" } }
 
 [tool.ruff]
 target-version = "py311"
@@ -110,8 +105,8 @@ combine-as-imports = true
 exclude = ["docs"]
 
 [tool.ty.analysis]
-# zstd is only needed before 3.14, orvdf is optional and the rest is from the docs group, which isn't always installed
-allowed-unresolved-imports = ["zstd", "orvdf", "click", "sphinx.**"]
+# zstd is only needed before 3.14, orvdf is optional and the rest is installed by scripts/update_dota2_protobufs.py
+allowed-unresolved-imports = ["zstd", "orvdf", "grpc_tools.**", "google.protobuf.**"]
 
 [tool.ty.rules]
 # subclasses narrow inherited attributes all over the library (_state, clan, group, ...) and nothing writes to them

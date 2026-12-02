@@ -1,7 +1,7 @@
 # Examples
 
 These are a specially curated collection of programs written with steam.py. More information about any of the functions
-used can be found in [the documentation](https://steam-py.github.io/docs/latest).
+used can be found in [the documentation](https://aluerie-steam-py.readthedocs.io).
 
 More examples should be coming soon.
 

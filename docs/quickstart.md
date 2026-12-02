@@ -1,21 +1,21 @@
-# Quickstart
+# 🚀 Quickstart
 
 A quick start guide for steam.py
 
 (installing)=
 
-## Installation
+## 📦 Installation
 
-Installation should be as simple as:
+This fork isn't on PyPI (`steamio` there is the original library), so install it from GitHub:
 
 ```sh
 # Linux/macOS
-python3 -m pip install -U steamio
+python3 -m pip install -U "steamio @ git+https://github.com/Aluerie/steam.py@main"
 # Windows
-py -m pip install -U steamio
+py -m pip install -U "steamio @ git+https://github.com/Aluerie/steam.py@main"
 ```
 
-## The Basics
+## 🧱 The Basics
 
 steam.py being heavily inspired by and based on discord.py revolves around {ref}`events <event-reference>`. An event is
 something you listen for and then respond to.
@@ -41,7 +41,7 @@ client = MyClient()
 client.run("username", "password")
 ```
 
-## A Minimal Bot
+## 🤖 A Minimal Bot
 
 Let’s make a bot that replies to a specific message and walk you through it.
 
@@ -89,7 +89,7 @@ python example_bot.py
 py -3 example_bot.py
 ```
 
-## A Minimal Bot with ext.commands
+## ⌨️ A Minimal Bot with ext.commands
 
 Since code like this is so common steam.py comes with a powerful commands extension to aid with creating commands.
 

@@ -4,7 +4,7 @@
 
 % faq:
 
-# F.A.Q
+# ❓ F.A.Q
 
 Find answers to some common questions relating to steam.py and help in the [discord server](https://discord.gg/MQ68WUS).
 
@@ -12,11 +12,11 @@ Find answers to some common questions relating to steam.py and help in the [disc
 :local: true
 ```
 
-## General
+## 💬 General
 
 These are some general questions relating to steam.py
 
-### How much Python do I need to know?
+### 🐍 How much Python do I need to know?
 
 This is not obviously required but it should make working with the library significantly simpler. Properly learning
 Python will both prevent confusion and frustration when receiving help from others but will make it easier when reading
@@ -72,7 +72,7 @@ documentation and when debugging any issues in your code.
 - <https://www.real-python.com> (good for individual quick topics)
 - <https://gto76.github.io/python-cheatsheet> (cheat sheet)
 
-### How can I get help with my code?
+### 🛟 How can I get help with my code?
 
 **Bad practices:**
 
@@ -88,7 +88,7 @@ documentation and when debugging any issues in your code.
   - This is not helpful for yourself or others. Describe what you expected to happen and/or tried (with your code),
       and what isn't going right. Along with a traceback (if applicable).
 
-### How can I wait for an event?
+### ⏳ How can I wait for an event?
 
 ```python
 import asyncio
@@ -123,7 +123,7 @@ The final interaction will end up looking something like this:
 - User sent a new trade offer
 - You were going to send 3 items. You were going to receive 5 items
 
-### How do I send a trade?
+### 🤝 How do I send a trade?
 
 Sending a trade should be pretty simple.
 
@@ -149,13 +149,13 @@ await user.send(trade=trade)
 # you don't need to confirm the trade manually, the client will handle that for you
 ```
 
-### What is the difference between fetch and get?
+### 🔍 What is the difference between fetch and get?
 
 - **GET**
   : This retrieves an object from the client's cache. If it happened recently, it will be cached. So this method is best
     in this case. This is also the faster of the two methods as it is a dictionary lookup.
 - **FETCH**
-  : This retrieves an object from the API, it is also a [coroutine_link] because of this. This is good in case
+  : This retrieves an object from the API, it is also a [coroutine](https://docs.python.org/3/library/asyncio-task.html#coroutine) because of this. This is good in case
     something needs to be updated, due to the cache being stale or the object not being in cache at all. These, however,
     should be used less frequently as they are a request to the API and are generally slower to return values. Fetched
     values aren't added to cache.

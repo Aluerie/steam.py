@@ -26,11 +26,20 @@ Event Reference
 These events function similar to :ref:`the regular events <event-reference>`, and all of the events there are also
 applicable to :class:`Client`. These are however unique to the TF2 extension module.
 
-.. autofunction:: steam.ext.tf2.Client.on_gc_connect
+.. function:: steam.ext.tf2.Client.on_gc_connect()
+    :async:
 
-.. autofunction:: steam.ext.tf2.Client.on_gc_disconnect
+    Called after the client receives the welcome message from the GC.
 
-.. autofunction:: steam.ext.tf2.Client.on_gc_ready
+.. function:: steam.ext.tf2.Client.on_gc_disconnect()
+    :async:
+
+    Called after the client receives the goodbye message from the GC.
+
+.. function:: steam.ext.tf2.Client.on_gc_ready()
+    :async:
+
+    Called after the client connects to the GC and has its schema, backpack and account info set up.
 
 .. autofunction:: steam.ext.tf2.Client.on_account_update
 

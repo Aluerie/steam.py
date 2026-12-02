@@ -1,13 +1,8 @@
 import re
 from collections.abc import AsyncIterable
-from pathlib import Path
 from typing import Any, get_type_hints
 
 from sphinx.environment import BuildEnvironment
-
-ROOT = Path(__file__)
-while ROOT.name != "steam.py":
-    ROOT = ROOT.parent
 
 
 def is_async_iterable(object: Any) -> bool:

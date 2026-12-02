@@ -157,7 +157,7 @@ Enumerations
     :undoc-members:
 
 .. autoclass:: PurchaseResult()
-    :member:
+    :members:
     :undoc-members:
 
 .. autoclass:: Universe()
@@ -992,24 +992,6 @@ Apps can be manually constructed using their app ID eg:
 
 .. autofunction:: CUSTOM_APP
 
-.. attributetable:: OwnershipTicket
-
-.. autoclass:: OwnershipTicket()
-    :inherited-members:
-    :members:
-
-.. attributetable:: AuthenticationTicket
-
-.. autoclass:: AuthenticationTicket()
-    :inherited-members:
-    :members:
-
-.. attributetable:: EncryptedTicket
-
-.. autoclass:: EncryptedTicket()
-    :inherited-members:
-    :members:
-
 .. attributetable:: AppShopItem
 
 .. autoclass:: AppShopItem
@@ -1133,19 +1115,27 @@ The following exceptions are thrown by the library.
 Exception Hierarchy
 ~~~~~~~~~~~~~~~~~~~~~
 
-.. exception_hierarchy::
+- :exc:`Exception`
 
-    - :exc:`Exception`
-        - :exc:`SteamException`
-              - :exc:`AuthenticatorError`
-                  - :exc:`ConfirmationError`
-              - :exc:`LoginError`
-                  - :exc:`InvalidCredentials`
-                  - :exc:`NoCMsFound`
-            - :exc:`HTTPException`
-                - :exc:`Forbidden`
-                - :exc:`NotFound`
-            - :exc:`WSException`
-                - :exc:`WSForbidden`
-                - :exc:`WSNotFound`
-            - :exc:`InvalidID`
+  - :exc:`SteamException`
+
+    - :exc:`AuthenticatorError`
+
+      - :exc:`ConfirmationError`
+
+    - :exc:`LoginError`
+
+      - :exc:`InvalidCredentials`
+      - :exc:`NoCMsFound`
+
+    - :exc:`HTTPException`
+
+      - :exc:`Forbidden`
+      - :exc:`NotFound`
+
+    - :exc:`WSException`
+
+      - :exc:`WSForbidden`
+      - :exc:`WSNotFound`
+
+    - :exc:`InvalidID`

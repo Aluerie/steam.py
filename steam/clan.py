@@ -144,7 +144,7 @@ class PartialClan(ID[Literal[Type.Clan]], Commentable):
             )
 
     async def fetch_members(self) -> AsyncGenerator[PartialUser, None]:
-        """An :term:`async iterator` over a clan's member list.
+        """An :term:`asynchronous iterator` over a clan's member list.
 
         Note
         ----

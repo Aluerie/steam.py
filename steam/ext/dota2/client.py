@@ -79,8 +79,9 @@ class Client(Client_):
 
         This is similar to the game list in the "Watch" tab of Dota 2 game client.
         These matches usually are:
-            * featured tournament matches
-            * highest average MMR matches
+
+        * featured tournament matches
+        * highest average MMR matches
 
         Parameters
         ----------

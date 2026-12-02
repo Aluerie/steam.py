@@ -294,16 +294,20 @@ Exceptions
 Exception Hierarchy
 ~~~~~~~~~~~~~~~~~~~~~
 
-.. exception_hierarchy::
+- :exc:`steam.SteamException`
 
-    - :exc:`steam.SteamException`
-        - :exc:`CommandError`
-            - :exc:`BadArgument`
-                - :exc:`MissingRequiredArgument`
-                - :exc:`DuplicateKeywordArgument`
-                - :exc:`UnmatchedKeyValuePair`
-            - :exc:`CommandNotFound`
-            - :exc:`CheckFailure`
-                - :exc:`CommandDisabled`
-                - :exc:`NotOwner`
-            - :exc:`CommandOnCooldown`
+  - :exc:`CommandError`
+
+    - :exc:`BadArgument`
+
+      - :exc:`MissingRequiredArgument`
+      - :exc:`DuplicateKeywordArgument`
+      - :exc:`UnmatchedKeyValuePair`
+
+    - :exc:`CommandNotFound`
+    - :exc:`CheckFailure`
+
+      - :exc:`CommandDisabled`
+      - :exc:`NotOwner`
+
+    - :exc:`CommandOnCooldown`

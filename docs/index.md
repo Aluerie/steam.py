@@ -1,46 +1,43 @@
-# Welcome to steam.py's documentation
+# 🚂 Welcome to steam.py's documentation
 
 steam.py is a modern, easy to use, and async ready API wrapper for the Steam API and its CMs. Heavily inspired by
 [discord.py](https://github.com/Rapptz/discord.py) and borrowing functionality from
 [ValvePython/steam](https://github.com/ValvePython/steam).
 
-## Key Features
+```{note}
+This is the documentation for [Aluerie's fork](https://github.com/Aluerie/steam.py), which adds {ref}`steam.ext.dota2 <steam-ext-dota2>`
+among other changes. The original library is [Gobot1234/steam.py](https://github.com/Gobot1234/steam.py) and has
+[its own documentation](https://steam-py.github.io/docs/latest).
+```
+
+## ✨ Key Features
 
 - Modern Pythonic API using `async`/`await` syntax
 - Command extension to aid with bot creation
 - Easy to use with an object-oriented design
 - Fully typed hinted for faster development
 
-## Getting help
+## 🛟 Getting help
 
-- These are good pages to start with if it's your first time see {doc}`quickstart` & {doc}`faq`
-- Ask us in our {resource}`discord <discord>` server.
+- If it's your first time here, {doc}`quickstart` and {doc}`faq` are good pages to start with.
+- Ask in the original library's {resource}`discord <discord>` server.
 - If you're looking for something specific, try the {ref}`index <genindex>` or {ref}`searching <search>`.
-- Report bugs in the {resource}`issue tracker <issues>`.
-
-## API references
-
-Pages detailing the API.
 
 ```{toctree}
-:maxdepth: 1
+:caption: Getting started
+:hidden:
 
-steam API Reference <api>
-steam.ext.commands API Reference <ext/commands/api.rst>
-steam.ext.csgo API Reference <ext/csgo/api.rst>
-steam.ext.tf2 API Reference <ext/tf2/api.rst>
-steam.ext.dota2 API Reference <ext/dota2/api.rst>
+quickstart
+faq
 ```
 
-## Extensions
-
-steam.py has extension modules to help with common tasks.
-
 ```{toctree}
-:maxdepth: 1
+:caption: API reference
+:hidden:
 
-ext/commands/index.rst
-ext/csgo/index.rst
-ext/tf2/index.rst
-ext/dota2/index.rst
+steam <api>
+steam.ext.commands <ext/commands/index>
+steam.ext.csgo <ext/csgo/index>
+steam.ext.dota2 <ext/dota2/index>
+steam.ext.tf2 <ext/tf2/index>
 ```
