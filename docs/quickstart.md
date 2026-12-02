@@ -6,13 +6,10 @@ A quick start guide for steam.py
 
 ## 📦 Installation
 
-This fork isn't on PyPI (`steamio` there is the original library), so install it from GitHub:
+This fork isn't on PyPI (`steamio` there is the original library), so install it from GitHub. With [uv](https://docs.astral.sh/uv), run this in your project (`uv init` makes a new one):
 
 ```sh
-# Linux/macOS
-python3 -m pip install -U "steamio @ git+https://github.com/Aluerie/steam.py@main"
-# Windows
-py -m pip install -U "steamio @ git+https://github.com/Aluerie/steam.py@main"
+uv add "steamio @ git+https://github.com/Aluerie/steam.py@main"
 ```
 
 ## 🧱 The Basics
@@ -83,10 +80,7 @@ After saving this as `example_bot.py` not called `steam.py` as it will interfere
 and watch it come online using:
 
 ```sh
-# Linux/macOS
-python example_bot.py
-# Windows
-py -3 example_bot.py
+uv run example_bot.py
 ```
 
 ## ⌨️ A Minimal Bot with ext.commands

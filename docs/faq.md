@@ -6,7 +6,7 @@
 
 # ❓ F.A.Q
 
-Find answers to some common questions relating to steam.py and help in the [discord server](https://discord.gg/MQ68WUS).
+Find answers to some common questions relating to steam.py and how to get help with it.
 
 ```{contents} Questions
 :local: true

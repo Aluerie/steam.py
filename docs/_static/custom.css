@@ -60,3 +60,9 @@
   color: var(--sy-c-light);
   user-select: none;
 }
+
+/* Shown below the previous/next links instead of in the right sidebar */
+.sy-main .edit-this-page {
+  border-top: none;
+  text-align: center;
+}

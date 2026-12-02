@@ -80,26 +80,35 @@ html_theme = "shibuya"
 html_title = "steam.py"
 html_favicon = "images/favicon.ico"
 html_static_path = ["_static"]
+templates_path = ["_templates"]
+# the theme's default without edit-this-page.html, which _templates/partials/page-bottom.html shows instead
+html_sidebars = {
+    "**": [
+        "sidebars/localtoc.html",
+        "sidebars/repo-stats.html",
+        "sidebars/carbon-ads.html",
+        "sidebars/ethical-ads.html",
+    ]
+}
 html_css_files = ["custom.css"]
 
 html_theme_options = {
     "accent_color": "blue",
     "github_url": REPOSITORY,
-    "discord_url": DISCORD,
     "show_ai_links": False,
     "nav_links": [
-        {"title": "Quickstart", "url": "quickstart"},
-        {"title": "API", "url": "api"},
+        {"title": "🚀 Quickstart", "url": "quickstart"},
+        {"title": "📚 API", "url": "api"},
         {
-            "title": "Extensions",
+            "title": "🧩 Extensions",
             "children": [
-                {"title": "steam.ext.commands", "url": "ext/commands/index", "summary": "Bot commands framework"},
-                {"title": "steam.ext.csgo", "url": "ext/csgo/index", "summary": "CS:GO Game Coordinator client"},
-                {"title": "steam.ext.dota2", "url": "ext/dota2/index", "summary": "Dota 2 Game Coordinator client"},
-                {"title": "steam.ext.tf2", "url": "ext/tf2/index", "summary": "TF2 Game Coordinator client"},
+                {"title": "⌨️ steam.ext.commands", "url": "ext/commands/index", "summary": "Bot commands framework"},
+                {"title": "🔫 steam.ext.csgo", "url": "ext/csgo/index", "summary": "CS:GO Game Coordinator client"},
+                {"title": "🛡️ steam.ext.dota2", "url": "ext/dota2/index", "summary": "Dota 2 Game Coordinator client"},
+                {"title": "🎩 steam.ext.tf2", "url": "ext/tf2/index", "summary": "TF2 Game Coordinator client"},
             ],
         },
-        {"title": "F.A.Q", "url": "faq"},
+        {"title": "❓ F.A.Q", "url": "faq"},
     ],
 }
 
@@ -109,6 +118,7 @@ html_context = {
     "source_repo": "steam.py",
     "source_version": "main",
     "source_docs_path": "/docs/",
+    "source_edit_template": f"{REPOSITORY}/edit/main/docs/{{}}",
 }
 
 

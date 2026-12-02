@@ -20,7 +20,7 @@ among other changes. The original library is [Gobot1234/steam.py](https://github
 ## 🛟 Getting help
 
 - If it's your first time here, {doc}`quickstart` and {doc}`faq` are good pages to start with.
-- Ask in the original library's {resource}`discord <discord>` server.
+- For questions about the library in general, there's the original library's {resource}`Discord server <discord>`.
 - If you're looking for something specific, try the {ref}`index <genindex>` or {ref}`searching <search>`.
 
 ```{toctree}
@@ -35,9 +35,9 @@ faq
 :caption: API reference
 :hidden:
 
-steam <api>
-steam.ext.commands <ext/commands/index>
-steam.ext.csgo <ext/csgo/index>
-steam.ext.dota2 <ext/dota2/index>
-steam.ext.tf2 <ext/tf2/index>
+📚 steam <api>
+⌨️ steam.ext.commands <ext/commands/index>
+🔫 steam.ext.csgo <ext/csgo/index>
+🛡️ steam.ext.dota2 <ext/dota2/index>
+🎩 steam.ext.tf2 <ext/tf2/index>
 ```

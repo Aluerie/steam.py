@@ -1,4 +1,4 @@
-# steam.py
+# 🚂 steam.py
 
 A modern, easy to use, and async ready package to interact with the Steam API. Heavily inspired by
 [discord.py](https://github.com/Rapptz/discord.py).
@@ -11,36 +11,25 @@ A modern, easy to use, and async ready package to interact with the Steam API. H
 [![Discord](https://img.shields.io/discord/678629505094647819?color=7289da&label=Discord&logo=discord)](https://discord.gg/MQ68WUS)
 [![Documentation Status](https://readthedocs.org/projects/steamio-fork/badge/?version=latest)](https://steamio-fork.readthedocs.io)
 
-## Key Features
+## ✨ Key Features
 
 - Modern Pythonic API using `async`/`await` syntax
 - Command extension to aid with bot creation
 - Easy to use with an object-oriented design
 - Fully typed hinted for faster development
 
-## Installation
+## 📦 Installation
 
-**Python 3.10 or higher is required**
+**Python 3.11 or higher is required**
 
-To install the library just run either of the following commands:
-
-```sh
-# Linux/macOS
-python3 -m pip install -U steamio
-# Windows
-py -m pip install -U steamio
-```
-
-Or for the development version.
+This is a fork of [Gobot1234/steam.py](https://github.com/Gobot1234/steam.py) and isn't on PyPI (`steamio` there is the original library), so install it
+from GitHub with [uv](https://docs.astral.sh/uv):
 
 ```sh
-# Linux/macOS
-python3 -m pip install -U "steamio @ git+https://github.com/Gobot1234/steam.py@main"
-# Windows
-py -m pip install -U "steamio @ git+https://github.com/Gobot1234/steam.py@main"
+uv add "steamio @ git+https://github.com/Aluerie/steam.py@main"
 ```
 
-## Quick Example
+## 🚀 Quick Example
 
 ```python
 import steam
@@ -67,7 +56,7 @@ client = MyClient()
 client.run("username", "password")
 ```
 
-## Bot Example
+## 🤖 Bot Example
 
 ```python
 from steam.ext import commands
@@ -83,7 +72,7 @@ async def ping(ctx: commands.Context) -> None:
 bot.run("username", "password")
 ```
 
-## Links
+## 🔗 Links
 
 - [Documentation](https://steamio-fork.readthedocs.io)
 - [Official Discord Server](https://discord.gg/MQ68WUS)
