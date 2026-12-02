@@ -37,7 +37,7 @@ dependencies = [
 [project.urls]
 Documentation = "https://steamio-fork.readthedocs.io"
 Code = "https://github.com/Aluerie/steam.py"
-"Bug Tracker" = "https://github.com/Gobot1234/steam.py/issues"
+"Bug Tracker" = "https://github.com/Aluerie/steam.py/issues"
 
 [dependency-groups]
 speedups = [
