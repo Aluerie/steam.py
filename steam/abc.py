@@ -257,7 +257,7 @@ class _AwardableType(IntEnum):
 IDT = TypeVar("IDT", bound=int, default=int, covariant=True)
 
 
-class Awardable(Protocol[IDT]):  # type: ignore  # ReadOnly (PEP 705) should save this
+class Awardable(Protocol[IDT]):
     """A mixin that implements award functionality."""
 
     __slots__ = ()
@@ -321,7 +321,7 @@ class PartialUser(ID[Literal[Type.Individual]], Commentable):
         }
 
     @classproperty
-    def _COMMENTABLE_TYPE(cls: type[Self]) -> _CommentThreadType:  # type: ignore
+    def _COMMENTABLE_TYPE(cls: type[Self]) -> _CommentThreadType:
         return _CommentThreadType.User
 
     def _send_message(self, content: str) -> Coroutine[Any, Any, UserMessage]:
@@ -651,9 +651,11 @@ class PartialUser(ID[Literal[Type.Individual]], Commentable):
             page = await self._state.http.get(f"{self.community_url}/recommended", params={"p": page_number})
             soup = BeautifulSoup(page, HTML_PARSER)
             if pages == 1:
-                *_, pages = [1] + [int(a["href"].removeprefix("?p=")) for a in soup.find_all("a", class_="pagelink")]
+                *_, pages = [1] + [
+                    int(cast(str, a["href"]).removeprefix("?p=")) for a in soup.find_all("a", class_="pagelink")
+                ]
             app_ids = [
-                AppID(int(URL_(review.find("div", class_="leftcol").a["href"]).parts[-1]))
+                AppID(int(URL_(review.find("div", class_="leftcol").a["href"]).parts[-1]))  # ty: ignore[invalid-argument-type, missing-union-attribute, not-subscriptable]
                 for review in soup.find_all("div", class_="review_box_content")
             ]
 
@@ -814,7 +816,9 @@ class PartialUser(ID[Literal[Type.Individual]], Commentable):
             PartialApp(self._state, id=post.appid) if post.appid else None,
         )
 
-    async def invite_to(self, app: App) -> AppInvite: ...
+    @utils.todo
+    async def invite_to(self, app: App) -> AppInvite:
+        raise NotImplementedError
 
     def is_friend(self) -> bool:
         """Whether the user is in the :class:`ClientUser`'s friends."""

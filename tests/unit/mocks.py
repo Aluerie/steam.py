@@ -55,10 +55,10 @@ class MockGroupChannel(steam.GroupChannel, DataclassesMock):
         super().__init__(bot._state, group=group, proto=proto)
 
 
-class MockMessage(steam.Message, DataclassesMock):
+class MockMessage(Any if TYPE_CHECKING else steam.Message, DataclassesMock):
     def __init__(self, channel: MockGroupChannel, content: str | None = None):
         proto = IncomingChatMessageNotification(message=content or "a message")
-        steam.Message.__init__(self, channel, proto)  # type: ignore
+        steam.Message.__init__(self, channel, proto)
         self.author = USER
 
 

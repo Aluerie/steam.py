@@ -81,7 +81,7 @@ async def main(input_message: str) -> None:
         state.parsers[msg] = handle_um_request
     for msg in RESPONSE_EMSGS:
         state.parsers[msg] = handle_um_response
-    fake_ws.receive(bytearray(b64decode(input_message)))
+    fake_ws.receive(b64decode(input_message))
     await asyncio.sleep(2)
 
 

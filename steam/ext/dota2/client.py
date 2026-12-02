@@ -40,7 +40,7 @@ class Client(Client_):
 
     _APP: Final = DOTA2
     _ClientUserCls = ClientUser
-    _state: GCState  # type: ignore  # PEP 705
+    _state: GCState
 
     if TYPE_CHECKING:
 
@@ -209,7 +209,8 @@ class Client(Client_):
 
         def get_user(self, id: Intable) -> User | None: ...
 
-        async def fetch_user(self, id: Intable) -> User: ...
+        async def fetch_user(self, id: Intable) -> User:
+            raise NotImplementedError
 
 
 class Bot(commands.Bot, Client):

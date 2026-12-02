@@ -41,22 +41,28 @@ class CaseInsensitiveDict(dict[str, _VT]):
         super().__setitem__(k.lower(), v)
 
     @overload
-    def get(self, k: str, /) -> _VT | None: ...
+    def get(self, k: str, default: None = None, /) -> _VT | None: ...
 
     @overload
-    def get(self, k: str, /, default: _T | None = None) -> _VT | _T | None: ...
+    def get(self, k: str, default: _VT, /) -> _VT: ...
 
-    def get(self, k: str, /, default: _T | None = None) -> _VT | _T | None:
+    @overload
+    def get(self, k: str, default: _T, /) -> _VT | _T: ...
+
+    def get(self, k: str, default: Any = None, /) -> Any:  # ty: ignore[incompatible-method-override]
         return super().get(k.lower(), default)
 
     @overload
-    def pop(self, k: str, /) -> _VT | None: ...
+    def pop(self, k: str, /) -> _VT: ...
 
     @overload
-    def pop(self, k: str, /, default: _T | None = None) -> _VT | _T | None: ...
+    def pop(self, k: str, default: _VT, /) -> _VT: ...
 
-    def pop(self, k: str, /, default: _T | None = None) -> _VT | _T | None:
-        return super().pop(k.lower())
+    @overload
+    def pop(self, k: str, default: _T, /) -> _VT | _T: ...
+
+    def pop(self, k: str, /, *default: Any) -> Any:  # ty: ignore[incompatible-method-override]
+        return super().pop(k.lower(), *default)
 
 
 def _end_of_quote_finder(in_stream: str, location: int) -> int:

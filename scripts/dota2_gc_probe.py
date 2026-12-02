@@ -99,6 +99,7 @@ async def check_job_id_echo(client: dota2.Client, match_id: int | None) -> None:
     """Report whether the GC copies a request's job id into its response, which the extension relies on."""
     state = client._state
     ws = client.ws
+    assert ws is not None
     requests: list[tuple[GCProtobufMessage, type[GCProtobufMessage]]] = [
         (cm.ProfileRequest(account_id=client.user.id), cm.ProfileResponse),
         (cm.ClientToGCRankRequest(rank_type=cm.ERankType.RankedGlicko), cm.GCToClientRankResponse),
@@ -235,11 +236,15 @@ async def check_live_matches(client: dota2.Client, live: list[dota2.LiveMatch]) 
         repr(exc) if exc else f"{len(res)} matches in {took:.2f}s",
     )
 
-    r = await asyncio.gather(
+    top, lookup = await asyncio.gather(
         client.top_live_matches(limit=20), client.live_matches(lobby_ids=lobby_ids[:3]), return_exceptions=True
     )
-    ok = not any(isinstance(x, BaseException) for x in r) and {m.lobby_id for m in r[1]} == set(lobby_ids[:3])
-    check("top live matches + lobby lookup at once don't mix", ok, "" if ok else repr(r))
+    ok = (
+        not isinstance(top, BaseException)
+        and not isinstance(lookup, BaseException)
+        and {m.lobby_id for m in lookup} == set(lobby_ids[:3])
+    )
+    check("top live matches + lobby lookup at once don't mix", ok, "" if ok else repr((top, lookup)))
 
     _, exc, _ = await timed(client.live_match(1))
     check("live match by unknown lobby_id raises MatchNotFound", isinstance(exc, dota2.MatchNotFound), repr(exc))

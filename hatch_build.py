@@ -71,10 +71,10 @@ def render_metadata(version: str, root: Path) -> str:
     return TEMPLATE.format(version=version, major=major, minor=minor, micro=micro, release_level=release_level)
 
 
-class CustomBuildHook(BuildHookInterface):  # pyright: ignore[reportMissingTypeArgument]
+class CustomBuildHook(BuildHookInterface):
     def initialize(self, version: str, build_data: dict[str, Any]) -> None:
         root = Path(self.root)
-        project_version: str = self.metadata.version  # pyright: ignore[reportUnknownMemberType]
+        project_version: str = self.metadata.version
         (root / "steam" / "__metadata__.py").write_text(
             render_metadata(project_version, root), encoding="utf-8", newline="\n"
         )

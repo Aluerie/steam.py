@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Final, cast
+from typing import TYPE_CHECKING, Final
 
 from .abc import PartialUser
 from .app import PartialApp
@@ -16,7 +16,6 @@ from .utils import DateTime
 if TYPE_CHECKING:
     from .achievement import UserNewsAchievement
     from .event import Announcement, Event
-    from .friend import Friend
     from .post import Post
     from .protobufs import user_news
     from .published_file import PublishedFile
@@ -40,19 +39,13 @@ class UserNews:
         """When the news entry was created."""
         target = ID(news.steamid_target)
         actor = ID(news.steamid_actor)
-        self.target = cast(
-            "Friend | PartialUser | PartialClan | None",
-            (
-                (state._maybe_friend(target.id) if target.type is Type.Individual else PartialClan(state, target.id64))
-                if news.steamid_target
-                else None
-            ),
+        self.target = (
+            (state._maybe_friend(target.id) if target.type is Type.Individual else PartialClan(state, target.id64))
+            if news.steamid_target
+            else None
         )
         """The target of the news entry."""
-        self.actor = cast(
-            "Friend | PartialUser | PartialClan",
-            state._maybe_friend(actor.id) if actor.type is Type.Individual else PartialClan(state, actor.id64),
-        )
+        self.actor = state._maybe_friend(actor.id) if actor.type is Type.Individual else PartialClan(state, actor.id64)
         """The actor of the news entry."""
         self.app = PartialApp(state, id=news.gameid) if news.gameid else None
         """The app this news entry is for."""

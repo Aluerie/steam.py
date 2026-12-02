@@ -10,7 +10,7 @@ from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from ipaddress import IPv4Address
-from typing import TYPE_CHECKING, Any, Final, Generic, NamedTuple, Self, cast
+from typing import TYPE_CHECKING, Any, Final, Generic, NamedTuple, Self, cast, overload
 from zlib import crc32
 
 from typing_extensions import TypeVar
@@ -99,7 +99,7 @@ class App(Generic[NameT]):
         self,
         *,
         id: Intable,
-        name: NameT = None,
+        name: NameT = cast(NameT, None),
     ):
         try:
             id = int(id)
@@ -248,7 +248,7 @@ class OwnershipTicket(BaseOwnershipTicket):
     def is_signature_valid(self) -> bool:
         if self.signature is not None:
             return utils.verify_signature(
-                self._ticket.getbuffer()[self._start : self._start + self._end],
+                self._ticket.buffer[self._start : self._start + self._end],
                 self.signature,
             )
         return False
@@ -496,7 +496,17 @@ class AppShopItems(Sequence[AppShopItem]):
     tags: Sequence[AppShopItemTag]
     """All the possible tags for ``items`` to have."""
 
-    if not TYPE_CHECKING:
+    if TYPE_CHECKING:
+
+        def __len__(self) -> int: ...
+
+        @overload
+        def __getitem__(self, idx: int) -> AppShopItem: ...
+
+        @overload
+        def __getitem__(self, idx: slice) -> Sequence[AppShopItem]: ...
+
+    else:
 
         def __len__(self):
             return len(self.items)
@@ -648,7 +658,7 @@ class PartialApp(App[NameT]):
 
     __slots__ = ("_state",)
 
-    def __init__(self, state: ConnectionState, *, id: Intable, name: NameT = None):
+    def __init__(self, state: ConnectionState, *, id: Intable, name: NameT = cast(NameT, None)):
         super().__init__(id=id, name=name)
         self._state = state
 
@@ -1116,7 +1126,7 @@ class PartialApp(App[NameT]):
         data = await self._state.http.get_app_dlc(self.id, language)
         return [DLC(self._state, dlc) for dlc in data["dlc"]]
 
-    async def packages(self, *, language: Language | None = None) -> list[FetchedAppPackage]:
+    async def packages(self, *, language: Language | None = None) -> list[FetchedAppPackage | PartialPackage]:
         """Fetch the app's packages.
 
         Parameters
@@ -1429,7 +1439,7 @@ class Apps(PartialApp[str], Enum):
     STEAM = "Steam", 753
 
     @property
-    def _state(self) -> ConnectionState:
+    def _state(self) -> ConnectionState:  # ty: ignore[incompatible-property-override]
         try:
             return STATE.get()
         except LookupError:
@@ -1688,7 +1698,7 @@ class FetchedAppMovie(_IOMixin):
         self.name: str = movie["name"]
         self.id: int = movie["id"]
         self.url: ReadOnly[str] = movie.get("dash_av1") or movie.get("dash_h264") or movie.get("hls_h264") or ""
-        match = re.search(r"t=(\d+)", self.url)  # type: ignore  # should become unnecessary at some point
+        match = re.search(r"t=(\d+)", self.url)
         self.created_at = DateTime.from_timestamp(int(match[1])) if match else None
 
     def __repr__(self) -> str:
@@ -1762,7 +1772,7 @@ class FetchedApp(PartialApp[str]):
 
         from .package import FetchedAppPackage
 
-        self._packages = [
+        self._packages: list[FetchedAppPackage | PartialPackage] = [
             FetchedAppPackage(state, package)
             for package_group in data["package_groups"]
             for package in package_group["subs"]
@@ -1802,7 +1812,7 @@ class FetchedApp(PartialApp[str]):
 
         self._language = language
 
-    async def packages(self, *, language: Language | None = None) -> list[FetchedAppPackage]:
+    async def packages(self, *, language: Language | None = None) -> list[FetchedAppPackage | PartialPackage]:
         if language is not self._language:
             return await super().packages(language=language)
         return self._packages

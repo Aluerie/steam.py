@@ -32,8 +32,7 @@ class ClientUser(ClientUser_):
     if TYPE_CHECKING:
 
         @overload
-        async def inventory(self, app: Literal[TF2], *, language: object = ...) -> Backpack:  # type: ignore
-            ...
+        async def inventory(self, app: Literal[TF2], *, language: object = ...) -> Backpack: ...
 
         @overload
         async def inventory(self, app: App, *, language: Language_ | None = None) -> Inventory[Item[Self], Self]:  # type: ignore
@@ -43,7 +42,7 @@ class ClientUser(ClientUser_):
 class Client(Client_):
     _APP: Final = TF2
     _ClientUserCls = ClientUser
-    _state: GCState  # type: ignore  # PEP 705
+    _state: GCState
     if TYPE_CHECKING:
 
         @cached_property

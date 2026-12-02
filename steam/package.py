@@ -5,7 +5,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 from datetime import datetime, timedelta
-from typing import TYPE_CHECKING, Generic
+from typing import TYPE_CHECKING, Generic, cast
 
 from typing_extensions import TypeVar
 
@@ -51,7 +51,7 @@ class Package(Generic[NameT]):
         "name",
     )
 
-    def __init__(self, *, id: Intable, name: NameT = None):
+    def __init__(self, *, id: Intable, name: NameT = cast(NameT, None)):
         self.id = PackageID(int(id))
         """The package's ID."""
         self.name = name
@@ -71,7 +71,7 @@ class PartialPackage(Package[NameT]):
 
     __slots__ = ("_state",)
 
-    def __init__(self, state: ConnectionState, id: Intable, name: NameT = None):
+    def __init__(self, state: ConnectionState, id: Intable, name: NameT = cast(NameT, None)):
         super().__init__(id=id, name=name)
         self._state = state
 
@@ -211,8 +211,8 @@ class PartialPackage(Package[NameT]):
                 before=before,
                 after=after,
                 branch=branch,
-                password=passwords.get(app),  # type: ignore
-                password_hash=password_hashes.get(app, ""),  # type: ignore
+                password=passwords.get(app),
+                password_hash=password_hashes.get(app, ""),
             ):
                 if manifest.depot_id not in depot_ids:
                     continue

@@ -508,7 +508,7 @@ class PublishedFile(Commentable, Awardable[PublishedFileID], Generic[UserT]):
         return [
             get(self._state.user._friends.values(), avatar__sha=sha)
             for friend_url in soup.find_all("div", class_="iconHolder_default")
-            if (sha := bytes.fromhex(URL_(friend_url.img["src"]).name.removesuffix(".jpg"))) != DEFAULT_AVATAR
+            if (sha := bytes.fromhex(URL_(friend_url.img["src"]).name.removesuffix(".jpg"))) != DEFAULT_AVATAR  # ty: ignore[invalid-argument-type, not-subscriptable]
         ]  # type: ignore
 
     async def edit(

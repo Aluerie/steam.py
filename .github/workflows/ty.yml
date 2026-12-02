@@ -1,4 +1,4 @@
-name: Run pyright.
+name: Run ty.
 
 on: [push, pull_request]
 
@@ -15,6 +15,6 @@ jobs:
 
       - name: Install dependencies
         run: uv sync --locked --group speedups --group examples
-      - run: echo "$PWD/.venv/bin" >> $GITHUB_PATH
 
-      - uses: jakebailey/pyright-action@v3
+      - name: Type check
+        run: uv run --no-sync ty check --output-format github

@@ -1,4 +1,3 @@
-# pyright: reportIncompatibleVariableOverride = false
 """Licensed under The MIT License (MIT) - Copyright (c) 2020-present James H-B. See LICENSE"""
 
 from __future__ import annotations
@@ -128,7 +127,7 @@ class NotProtobufWrapped(MessageBase, StructMessage):
             ) -> bytes:
                 return starting_header + bytes(self.header) + bytes_method(self)
 
-            cls.__bytes__ = __bytes__
+            cls.__bytes__ = __bytes__  # ty: ignore[invalid-assignment]
         super().__init_subclass__(**kwargs)
 
     def __bytes__(self, /) -> bytes:
@@ -137,6 +136,9 @@ class NotProtobufWrapped(MessageBase, StructMessage):
 
 @dataclass_transform()
 class Message(MessageMessageBase, NotProtobufWrapped):
+    if TYPE_CHECKING:
+        header: MessageHeader
+
     def __post_init__(self) -> None:
         self.header: MessageHeader = MessageHeader()
 
@@ -192,12 +194,12 @@ class ProtobufMessage(MessageMessageBase, ProtobufWrappedMessage):
         /,
     ) -> Self:
         if msg is MISSING:  # case CMsgMulti().parse(data)
-            return betterproto.Message.parse(self, data)  # type: ignore  # pyright's dumb
+            return betterproto.Message.parse(self, data)
 
         self.header.parse(data)
         if msg in SERVICE_EMSGS:
             try:
-                new_class = UMS[self.header.job_name_target][msg in RESPONSE_EMSGS]  # type: ignore
+                new_class = UMS[self.header.job_name_target][msg in RESPONSE_EMSGS]
             except KeyError:
                 log.debug("Received an unknown UM %r (%s)", self.header.job_name_target, data)
                 return self
@@ -209,12 +211,12 @@ class ProtobufMessage(MessageMessageBase, ProtobufWrappedMessage):
                 return self
 
         try:
-            self.__class__ = new_class
+            self.__class__ = new_class  # ty: ignore[invalid-assignment]
         except TypeError:
             # setting to MISSING
             log.info("Received an unknown %r %r (%s)", EMsg(msg), data, self.header.job_name_target)
             return self
-        return betterproto.Message.parse(self, data[self.header.length :])  # type: ignore  # pyright's dumb
+        return betterproto.Message.parse(self, data[self.header.length :])
 
 
 @dataclass_transform()
@@ -310,7 +312,7 @@ class GCProtobufMessage(GCMessageBase, ProtobufWrappedMessage):
         /,
     ) -> Self:
         if msg is MISSING:  # case CMsgMulti().parse(data)
-            return betterproto.Message.parse(self, data)  # type: ignore  # pyright's dumb
+            return betterproto.Message.parse(self, data)
 
         try:
             new_class: type[Self] = GC_PROTOBUFS[app_id][msg]  # type: ignore  # save the extra lookup when casting to IntEnum
@@ -320,4 +322,4 @@ class GCProtobufMessage(GCMessageBase, ProtobufWrappedMessage):
 
         self.header.parse(data)
         self.__class__ = new_class
-        return betterproto.Message.parse(self, data[self.header.length :])  # type: ignore  # pyright's dumb
+        return betterproto.Message.parse(self, data[self.header.length :])

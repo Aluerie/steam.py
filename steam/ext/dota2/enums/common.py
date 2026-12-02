@@ -47,7 +47,7 @@ class GameMode(IntEnum):  # source: dota_shared_enums.proto
     CoachesChallenge = 25
 
     @classproperty
-    def DISPLAY_NAMES(cls: type[Self]) -> Mapping[GameMode, str]:  # type: ignore
+    def DISPLAY_NAMES(cls: type[Self]) -> Mapping[GameMode, str]:
         return {
             cls.NONE: "None",
             cls.AllPick: "All Pick",
@@ -96,7 +96,7 @@ class LobbyType(IntEnum):  # source: dota_gcmessages_common_lobby.proto
     FeaturedGameMode = 15
 
     @classproperty
-    def DISPLAY_NAMES(cls: type[Self]) -> Mapping[LobbyType, str]:  # type: ignore
+    def DISPLAY_NAMES(cls: type[Self]) -> Mapping[LobbyType, str]:
         return {
             cls.Invalid: "Invalid",
             cls.Unranked: "Unranked",

@@ -67,7 +67,7 @@ __all__ = (
 T = TypeVar("T")
 T_co = TypeVar("T_co", covariant=True)
 BotT = TypeVar("BotT", bound="Bot", covariant=True)
-Converters: TypeAlias = "ConverterBase[Any] | BasicConverter[Any] | Callable[[str], Any]"
+Converters: TypeAlias = "ConverterBase[Any] | type[ConverterBase[Any]] | BasicConverter[Any] | Callable[[str], Any]"
 
 
 class BasicConverter(Protocol[T]):
@@ -272,7 +272,7 @@ class PartialUserConverter(Converter[PartialUser]):
         raise BadArgument(f'Failed to convert "{argument}" to a Steam user')
 
 
-class UserConverter(PartialUserConverter, Converter[User]):
+class UserConverter(PartialUserConverter, Converter[User]):  # ty: ignore[invalid-generic-class]
     """The converter that is used when the type-hint passed is :class:`~steam.User`.
 
     Lookup is in the order of:
@@ -282,7 +282,7 @@ class UserConverter(PartialUserConverter, Converter[User]):
         - URLs
     """
 
-    async def convert(self, ctx: Context, argument: str) -> User | ClientUser:
+    async def convert(self, ctx: Context, argument: str) -> User | ClientUser:  # ty: ignore[incompatible-method-override]
         partial_user = await super().convert(ctx, argument)
         try:
             user = await ctx._state._maybe_user(partial_user.id64)
@@ -293,7 +293,7 @@ class UserConverter(PartialUserConverter, Converter[User]):
             raise BadArgument(f'Failed to convert "{argument}" to a Steam user') from None
 
 
-class PartialMemberConverter(PartialUserConverter, Converter[PartialMember]):
+class PartialMemberConverter(PartialUserConverter, Converter[PartialMember]):  # ty: ignore[invalid-generic-class]
     async def convert(self, ctx: Context, argument: str) -> PartialMember:
         partial_user = await super().convert(ctx, argument)
         if not (ctx.clan or ctx.group):
@@ -388,7 +388,7 @@ class AppConverter(Converter[App]):
             raise BadArgument(f'Failed to convert "{argument}" to a Steam app') from None
 
 
-class PartialAppConverter(AppConverter, Converter[PartialApp[str]]):
+class PartialAppConverter(AppConverter, Converter[PartialApp[str]]):  # ty: ignore[invalid-generic-class]
     """The converter that is used when the type-hint passed is :class:`~steam.App`.
 
     If the param is a digit it is assumed that the argument is the :attr:`App.id` else it is assumed it is the
@@ -489,7 +489,7 @@ class GreedyGenericAlias(types.GenericAlias):
 
 
 @final
-class Greedy(Sequence[T]):
+class Greedy(Sequence[T]):  # ty: ignore[abstract-method-in-final-class]
     """
     A custom :class:`typing.Generic` that allows for special greedy command parsing behaviour. It signals to the command
     parser to consume as many arguments as it can until it silently errors reverts the last argument being read and
@@ -509,7 +509,7 @@ class Greedy(Sequence[T]):
     ``reason``.
     """
 
-    converter: Final[type[T]] = Any  # unused
+    converter: Final[type[T]] = Any  # unused  # ty: ignore[invalid-assignment]
     """The converter the Greedy type holds."""
 
     def __new__(
@@ -531,6 +531,6 @@ class Greedy(Sequence[T]):
             raise TypeError(f"Greedy[...] expects a type or a Converter instance not {converter!r}")
 
         if (isinstance(converter, type) and issubclass(converter, str)) or converter is types.NoneType:
-            raise TypeError(f"Greedy[{converter.__name__}] is invalid")  # type: ignore
+            raise TypeError(f"Greedy[{converter.__name__}] is invalid")
 
         return cast(Self, GreedyGenericAlias(cls, (converter,)))

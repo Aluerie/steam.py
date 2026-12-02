@@ -142,7 +142,7 @@ class ProfileItem(Generic[UserT]):
         if self._um is None:
             raise ValueError(f"Cannot equip {self!r}")
 
-        msg = await self._state.ws.send_um_and_wait(self._um(communityitemid=self.id))
+        msg = await self._state.ws.send_um_and_wait(self._um(communityitemid=self.id))  # ty: ignore[unknown-argument]
         if msg.result != Result.OK:
             raise WSException(msg)
 
@@ -290,7 +290,7 @@ class ProfileShowcase(Generic[UserT]):
     def __repr__(self) -> str:
         return f"<{self.__class__.__name__} type={self.type!r} active={self.active!r} level={self.level!r} style={self.style!r}>"
 
-    async def items(self, *, language: Language | None = None) -> list[Item[UserT]]:
+    async def items(self, *, language: Language | None = None) -> list[Item[UserT]]:  # ty: ignore[invalid-generic-class]
         """Fetches the associated :class:`.Item`\\s for the entire showcase.
 
         Parameters
@@ -312,7 +312,7 @@ class ProfileShowcase(Generic[UserT]):
 
     async def published_files(
         self, *, revision: PublishedFileRevision = PublishedFileRevision.Default, language: Language | None = None
-    ) -> list[PublishedFile[UserT]]:
+    ) -> list[PublishedFile[UserT]]:  # ty: ignore[invalid-generic-class]
         """Fetches the associated :class:`.PublishedFile` for the entire showcase.
 
         Parameters
@@ -328,7 +328,7 @@ class ProfileShowcase(Generic[UserT]):
         assert all(published_files)
         return published_files  # type: ignore  # needs HKT to be fixed
 
-    async def badges(self) -> list[UserBadge[UserT]]:
+    async def badges(self) -> list[UserBadge[UserT]]:  # ty: ignore[invalid-generic-class]
         """Fetches the associated :class:`.Badge`\\s for the entire showcase."""
         all_badges = await self.owner.badges()
         badges = [

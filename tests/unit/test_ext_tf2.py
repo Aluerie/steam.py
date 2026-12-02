@@ -1,4 +1,3 @@
-# pyright: reportUnusedExpression = false
 from decimal import Decimal
 from fractions import Fraction
 

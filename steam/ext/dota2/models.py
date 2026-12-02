@@ -98,7 +98,7 @@ class PartialUser(abc.PartialUser):
         return [MatchHistoryMatch(self._state, match) for match in proto.matches]
 
 
-class User(PartialUser, user.User):  # type: ignore
+class User(PartialUser, user.User):
     __slots__ = ()
 
 

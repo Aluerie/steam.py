@@ -6,7 +6,7 @@ import abc
 import sys
 import traceback
 from copy import copy
-from typing import TYPE_CHECKING, cast, final
+from typing import TYPE_CHECKING, final
 
 from typing_extensions import Unpack
 
@@ -32,13 +32,13 @@ class HelpCommand(Command[None, ..., None]):
     """The context for the command's invocation."""
 
     def __init__(self, **kwargs: Unpack[CommandKwargs]):
-        default = cast(CommandKwargs, {"name": "help", "help": "Shows this message."} | kwargs)
+        default: CommandKwargs = {"name": "help", "help": "Shows this message."} | kwargs
         super().__init__(self.command_callback, **default)
 
     async def invoke(self, ctx: Context) -> None:
         self = copy(self)
         ctx.command = self
-        return await Command.invoke(self, ctx)  # type: ignore
+        return await Command.invoke(self, ctx)
 
     @final
     async def command_callback(self, ctx: Context, *, content: str | None = None) -> None:

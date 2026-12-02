@@ -72,7 +72,7 @@ class PartialClan(ID[Literal[Type.Clan]], Commentable):
         }
 
     @utils.classproperty
-    def _COMMENTABLE_TYPE(cls: type[Self]) -> _CommentThreadType:  # type: ignore
+    def _COMMENTABLE_TYPE(cls: type[Self]) -> _CommentThreadType:
         return _CommentThreadType.Clan
 
     async def edit(
@@ -207,7 +207,7 @@ class PartialClan(ID[Literal[Type.Clan]], Commentable):
         name: str,
         content: str,
         *,
-        type: BoringEventT = EventType.Other,
+        type: BoringEventT = ...,
         starts_at: datetime | None = None,
     ) -> Event[BoringEventT, Self]: ...
 
@@ -267,7 +267,7 @@ class PartialClan(ID[Literal[Type.Clan]], Commentable):
         for element in soup.find_all("div", class_="eventBlockTitle"):
             a = element.a
             if a is not None and a.text == name:  # this is bad?
-                _, _, id = a["href"].rpartition("/")
+                _, _, id = cast(str, a["href"]).rpartition("/")
                 event = await self.fetch_event(int(id))
                 if event.name != name or event.content != content:
                     continue
@@ -390,7 +390,7 @@ class Clan(ChatGroup[ClanMember, ClanChannel, Literal[Type.Clan]], PartialClan):
         if self._is_app_clan:
             for entry in soup.find_all("div", class_="actionItem"):
                 if (a := entry.a) is not None:
-                    href = a.get("href", "")
+                    href = cast(str, a.get("href", ""))
                     if match := re.findall(r"store.steampowered.com/app/(\d+)", href):
                         self.app = PartialApp(self._state, id=match[0])
         stats = soup.find("div", class_="grouppage_resp_stats")
@@ -404,7 +404,7 @@ class Clan(ChatGroup[ClanMember, ClanChannel, Literal[Type.Clan]], PartialClan):
                     text = f"{text}, {DateTime.now().year}"
                 self.created_at = DateTime.parse_steam_date(text)
             if "Language" in stat.text:
-                self.language = stat.text.split("Language")[1].strip()
+                self.language = Language.from_str(stat.text.split("Language")[1].strip())
             if "Location" in stat.text:
                 self.location = stat.text.split("Location")[1].strip()
 
@@ -432,7 +432,7 @@ class Clan(ChatGroup[ClanMember, ClanChannel, Literal[Type.Clan]], PartialClan):
                         break
 
                     try:
-                        id = ID32(int(field["data-miniprofile"]))
+                        id = ID32(int(cast(str, field["data-miniprofile"])))
                     except KeyError:
                         continue
                     else:

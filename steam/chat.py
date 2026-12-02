@@ -61,7 +61,7 @@ class _PartialMemberProto(
         "kick_expires_at",
         "_role_ids",
         "_state",
-    )
+    )  # ty: ignore[ambiguous-protocol-member]
     if not TYPE_CHECKING:
         __slots__ = ()
 
@@ -144,16 +144,16 @@ class PartialMember(PartialUser, _PartialMemberProto):  # type: ignore
     def copy(self) -> Self:
         return self.__class__(
             self._state,
-            self.clan,
-            self.group,
-            chat.Member(
+            clan=self.clan,
+            group=self.group,
+            member=chat.Member(
                 self.id,
                 self.join_state,  # type: ignore
                 self.rank,  # type: ignore
                 int(self.kick_expires_at.timestamp()),
                 list(self._role_ids),
             ),
-        )
+        )  # ty: ignore[no-matching-overload]
 
 
 if TYPE_CHECKING:
@@ -203,7 +203,7 @@ class Member(_BaseMember, _HasChatGroupMixin, Generic[ClanT, GroupT]):
         )
 
 
-AuthorT = TypeVar("AuthorT", bound="PartialMember", default="PartialMember | Member", covariant=True)
+AuthorT = TypeVar("AuthorT", bound="PartialMember", default="PartialMember", covariant=True)
 
 
 class ChatMessage(Message[AuthorT, ChatT], Generic[AuthorT, MemberT, ChatT]):
@@ -264,10 +264,10 @@ class ChatMessage(Message[AuthorT, ChatT], Generic[AuthorT, MemberT, ChatT]):
             MessageReaction(
                 self._state,
                 self,
-                reaction.emoticon,  # type: ignore
-                reaction.sticker,  # type: ignore  # needs conditional types
+                reaction.emoticon,
+                reaction.sticker,
                 user=self._chat_group._maybe_member(reactor),
-            )
+            )  # ty: ignore[no-matching-overload]
             for reactor in reactors
         ]
 
@@ -301,12 +301,12 @@ class ChatMessage(Message[AuthorT, ChatT], Generic[AuthorT, MemberT, ChatT]):
         reaction = MessageReaction(
             self._state,
             self,
-            emoticon if isinstance(emoticon, Emoticon) else None,  # type: ignore
-            emoticon if isinstance(emoticon, Sticker) else None,  # type: ignore
+            emoticon if isinstance(emoticon, Emoticon) else None,
+            emoticon if isinstance(emoticon, Sticker) else None,
             self._state.user,
             DateTime.now(),
             self.ordinal,
-        )
+        )  # ty: ignore[no-matching-overload]
 
         if add:
             self.reactions.append(reaction)
@@ -378,7 +378,7 @@ class Chat(Channel[ChatMessageT, ClanT, GroupT], _HasChatGroupMixin):
         return chat_id, self.id
 
     @utils.classproperty
-    def _type_args(cls: type[Self]) -> tuple[type[ChatMessageT], type[ClanT], type[GroupT]]:  # type: ignore
+    def _type_args(cls: type[Self]) -> tuple[type[ChatMessageT], type[ClanT], type[GroupT]]:
         return get_original_bases(cls)[0].__args__
 
     def _send_message(self, content: str) -> Coroutine[Any, Any, ChatMessageT]:
@@ -423,9 +423,9 @@ class Chat(Channel[ChatMessageT, ClanT, GroupT], _HasChatGroupMixin):
                     PartialMessageReaction(
                         self._state,
                         new_message,
-                        Emoticon(self._state, r.reaction) if r.reaction_type == Emoticon._TYPE else None,  # type: ignore
-                        Sticker(self._state, r.reaction) if r.reaction_type == Sticker._TYPE else None,  # type: ignore
-                    )
+                        Emoticon(self._state, r.reaction) if r.reaction_type == Emoticon._TYPE else None,
+                        Sticker(self._state, r.reaction) if r.reaction_type == Sticker._TYPE else None,
+                    )  # ty: ignore[no-matching-overload]
                     for r in message.reactions
                 ]
                 messages.append(new_message)
@@ -585,7 +585,7 @@ class ChatGroup(ID[ChatGroupTypeT], Generic[MemberT, ChatT, ChatGroupTypeT]):
         self._mods = [id for id, member in self._partial_members.items() if member.rank is ChatMemberRank.Moderator]
 
     @utils.classproperty
-    def _type_args(cls: type[Self]) -> tuple[type[MemberT], type[ChatT], type[ChatGroupTypeT]]:  # type: ignore
+    def _type_args(cls: type[Self]) -> tuple[type[MemberT], type[ChatT], type[ChatGroupTypeT]]:
         return get_original_bases(cls)[0].__args__
 
     async def _add_member(self, member: chat.Member) -> MemberT:

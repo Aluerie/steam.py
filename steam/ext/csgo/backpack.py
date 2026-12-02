@@ -270,7 +270,7 @@ OwnerT = TypeVar("OwnerT", bound="PartialUser", default="BaseUser", covariant=Tr
 
 
 @BaseInspectedItem.register
-class InspectedItem(Item[OwnerT], _BaseInspectedItem):
+class InspectedItem(Item[OwnerT], _BaseInspectedItem):  # ty: ignore[instance-layout-conflict]
     __slots__ = _BaseInspectedItem.SLOTS
 
 
@@ -288,7 +288,7 @@ def has_to_be_in_our_inventory(func: F) -> F:
     return func
 
 
-class BackpackItem(Item[OwnerT], BaseItem):
+class BackpackItem(Item[OwnerT], BaseItem):  # ty: ignore[instance-layout-conflict]
     """A class to represent an item which can interact with the GC."""
 
     __slots__ = tuple(set(BaseItem.SLOTS) - {"_state"})

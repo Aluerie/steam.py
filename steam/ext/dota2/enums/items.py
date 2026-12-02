@@ -591,7 +591,7 @@ class Item(IntEnum):
     ForebearersFortune = 4302
 
     @classproperty
-    def DISPLAY_NAMES(cls: type[Self]) -> Mapping[Item, str]:  # type: ignore
+    def DISPLAY_NAMES(cls: type[Self]) -> Mapping[Item, str]:
         return {
             cls.NONE: "Empty",
             cls.BlinkDagger: "Blink Dagger",
@@ -1163,7 +1163,7 @@ class Item(IntEnum):
         }
 
     @classproperty
-    def INTERNAL_NAMES(cls: type[Self]) -> Mapping[Item, str]:  # type: ignore
+    def INTERNAL_NAMES(cls: type[Self]) -> Mapping[Item, str]:
         return {
             cls.BlinkDagger: "item_blink",
             cls.BladesOfAttack: "item_blades_of_attack",

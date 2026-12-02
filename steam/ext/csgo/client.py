@@ -47,7 +47,7 @@ class Client(Client_):
 
     _APP: Final = CSGO
     _ClientUserCls = ClientUser
-    _state: GCState  # type: ignore  # PEP 705
+    _state: GCState
     _GC_HEART_BEAT = 10.0
     if TYPE_CHECKING:
 
@@ -239,7 +239,8 @@ class Client(Client_):
 
         def get_user(self, id: Intable) -> User | None: ...
 
-        async def fetch_user(self, id: Intable) -> User: ...
+        async def fetch_user(self, id: Intable) -> User:
+            raise NotImplementedError
 
         async def on_gc_connect(self) -> None:
             """Called after the client receives the welcome message from the GC.

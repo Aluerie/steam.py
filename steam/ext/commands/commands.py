@@ -59,14 +59,15 @@ __all__ = (
 )
 
 P = ParamSpec("P", default=...)
+CallbackP = ParamSpec("CallbackP")  # for decorators, as ty solves a ParamSpec with a default to the default
 R = TypeVar("R", default=Any, covariant=True)
 
 
 MaybeCoroFunc: TypeAlias = Callable[P, R | Coro[R]]
 CoroFunc: TypeAlias = Callable[P, Coro[R]]
 CheckType: TypeAlias = MaybeCoroFunc[["Context"], bool]
-ErrT = TypeVar("ErrT", bound=CoroFunc[["Context", Exception], None] | CoroFunc[["Cog", "Context", Exception], None])
-InvokeT = TypeVar("InvokeT", bound=CoroFunc[["Context"], None] | CoroFunc[["Cog", "Context"], None])
+ErrT = TypeVar("ErrT", bound=CoroFunc[["Context", Exception], None] | CoroFunc[[Any, "Context", Exception], None])
+InvokeT = TypeVar("InvokeT", bound=CoroFunc[["Context"], None] | CoroFunc[[Any, "Context"], None])
 MaybeCommandT = TypeVar("MaybeCommandT", bound="Callable[..., Command] | Command")
 CoroFuncT = TypeVar("CoroFuncT", bound=CoroFunc)
 
@@ -169,7 +170,7 @@ class Command(Generic[CogT, P, R]):
         /,
         **kwargs: Unpack[CommandKwargs],
     ):
-        self.name = kwargs.get("name") or func.__name__
+        self.name = kwargs.get("name") or func.__name__  # ty: ignore[missing-attribute]
         self.callback = func
 
         help_doc = kwargs.get("help")
@@ -226,7 +227,7 @@ class Command(Generic[CogT, P, R]):
     @property
     def callback(
         self,
-    ) -> Callable[Concatenate[CogT, Context[Any], P], Coro[R]] | Callable[Concatenate[Context[Any], P], Coro[R]]:
+    ) -> Callable[Concatenate[CogT, Context[Any], P], Coro[R]] | Callable[Concatenate[Context[Any], P], Coro[R]]:  # ty: ignore[invalid-generic-class]
         """The internal callback the command holds."""
         return self._callback
 
@@ -234,16 +235,16 @@ class Command(Generic[CogT, P, R]):
     def callback(
         self,
         function: (
-            Callable[Concatenate[CogT, Context[Any], P], Coro[R]] | Callable[Concatenate[Context[Any], P], Coro[R]]
+            Callable[Concatenate[CogT, Context[Any], P], Coro[R]] | Callable[Concatenate[Context[Any], P], Coro[R]]  # ty: ignore[invalid-generic-class]
         ),
     ) -> None:
         if not inspect.iscoroutinefunction(function):
-            raise TypeError(f"The callback for the command {function.__name__!r} must be a coroutine function.")
+            raise TypeError(f"The callback for the command {function.__name__!r} must be a coroutine function.")  # ty: ignore[missing-attribute]
 
         annotations = typing_extensions.get_type_hints(function)
         for name, annotation in annotations.items():
             if get_origin(annotation) is converters.Greedy and isinstance(annotation.converter, ForwardRef):
-                annotations[name] = converters.Greedy[eval(annotation.converter.__forward_code__, function.__globals__)]
+                annotations[name] = converters.Greedy[eval(annotation.converter.__forward_code__, function.__globals__)]  # ty: ignore[missing-attribute]
 
         if inspect.ismethod(function):
             function.__func__.__annotations__ = annotations
@@ -277,9 +278,9 @@ class Command(Generic[CogT, P, R]):
         return " ".join(c.name for c in reversed(self.parents))
 
     @property
-    def parents(self) -> list[Self]:
+    def parents(self) -> list[Command[Any, ..., Any]]:
         """The command's parents."""
-        commands: list[Self] = []
+        commands: list[Command[Any, ..., Any]] = []
         command = self
         while isinstance(command, Command):
             commands.append(command)
@@ -591,12 +592,12 @@ class GroupMixin(Generic[CogT]):
         super().__init__(*args, **kwargs)
 
     @property
-    def all_commands(self) -> list[Command[CogT]]:
+    def all_commands(self) -> list[Command[CogT]]:  # ty: ignore[invalid-generic-class]
         """A list of the loaded commands."""
         return list(self.__commands__.values())
 
     @property
-    def commands(self) -> set[Command[CogT]]:
+    def commands(self) -> set[Command[CogT]]:  # ty: ignore[invalid-generic-class]
         """A set of the loaded commands without duplicates."""
         return set(self.__commands__.values())
 
@@ -611,7 +612,7 @@ class GroupMixin(Generic[CogT]):
 
         return commands
 
-    def add_command(self, command: Command[CogT]) -> None:
+    def add_command(self, command: Command[CogT]) -> None:  # ty: ignore[invalid-generic-class]
         """Add a command to the internal commands list.
 
         Parameters
@@ -690,26 +691,26 @@ class GroupMixin(Generic[CogT]):
         return command
 
     @overload
-    def command(self, callback: CallbackT[CogT, P, R], /) -> Command[CogT, P, R]: ...
+    def command(self, callback: CallbackT[CogT, CallbackP, R], /) -> Command[CogT, CallbackP, R]: ...
 
     @overload  # this needs higher kinded types as cls should be type[C[P]] | None
     def command(
         self, **kwargs: Unpack[CommandKwargsNoCls]
     ) -> Callable[
-        [CallbackT[CogT, P, R]],
-        Command[CogT, P, R],
+        [CallbackT[CogT, CallbackP, R]],
+        Command[CogT, CallbackP, R],
     ]: ...
 
     @overload  # this also needs higher kinded types as cls should be type[C[P]] | None
-    def command(self, **kwargs: Unpack[CommandKwargs[C]]) -> Callable[[CallbackT[CogT, P, R]], C]: ...
+    def command(self, **kwargs: Unpack[CommandKwargs[C]]) -> Callable[[CallbackT[CogT, CallbackP, R]], C]: ...
 
-    def command(  # type: ignore
+    def command(
         self,
         callback: CoroFuncT | None = None,
         /,
         *,
         name: str | None = None,
-        cls: type[C] = Command,
+        cls: type[C] = cast(type[C], Command),
         **attrs: Any,
     ) -> Callable[[CoroFuncT], C] | C:
         """|maybecallabledeco|
@@ -732,21 +733,23 @@ class GroupMixin(Generic[CogT]):
         def decorator(callback: CoroFuncT) -> C:
             attrs.setdefault("parent", self)
             result = command(name=name, cls=cls, **attrs)(callback)
-            self.add_command(result)  # type: ignore
-            return result
+            self.add_command(result)
+            return cast(C, result)
 
         return decorator(callback) if callback is not None else decorator
 
     @overload
-    def group(self, callback: CallbackT[CogT, P, R], /) -> Group[CogT, P, R]: ...
+    def group(self, callback: CallbackT[CogT, CallbackP, R], /) -> Group[CogT, CallbackP, R]: ...
 
     @overload
-    def group(self, **kwargs: Unpack[CommandKwargsNoCls]) -> Callable[[CallbackT[CogT, P, R]], Group[CogT, P, R]]: ...
+    def group(
+        self, **kwargs: Unpack[CommandKwargsNoCls]
+    ) -> Callable[[CallbackT[CogT, CallbackP, R]], Group[CogT, CallbackP, R]]: ...
 
     @overload
-    def group(self, **kwargs: Unpack[CommandKwargs[G]]) -> Callable[[CallbackT[CogT, P, R]], G]: ...
+    def group(self, **kwargs: Unpack[CommandKwargs[G]]) -> Callable[[CallbackT[CogT, CallbackP, R]], G]: ...
 
-    def group(  # type: ignore
+    def group(
         self,
         callback: CoroFuncT | None = None,
         /,
@@ -786,28 +789,30 @@ class GroupMixin(Generic[CogT]):
             self.remove_command(command.name)
 
 
-class Group(GroupMixin[CogT], Command[CogT, P, R]):
+class Group(GroupMixin[CogT], Command[CogT, P, R], Generic[CogT, P, R]):
     pass
 
 
 @overload
-def command(callback: CallbackT[CogT, P, R], /) -> Command[CogT, P, R]: ...
+def command(callback: CallbackT[CogT, CallbackP, R], /) -> Command[CogT, CallbackP, R]: ...  # ty: ignore[invalid-type-variable-default]
 
 
 @overload
-def command(**kwargs: Unpack[CommandKwargsNoCls]) -> Callable[[CallbackT[CogT, P, R]], Command[CogT, P, R]]: ...
+def command(
+    **kwargs: Unpack[CommandKwargsNoCls],
+) -> Callable[[CallbackT[CogT, CallbackP, R]], Command[CogT, CallbackP, R]]: ...
 
 
 @overload
-def command(**kwargs: Unpack[CommandKwargs[C]]) -> Callable[[CallbackT[CogT, P, R]], C]: ...
+def command(**kwargs: Unpack[CommandKwargs[C]]) -> Callable[[CallbackT[CogT, CallbackP, R]], C]: ...
 
 
-def command(  # type: ignore
+def command(
     callback: CoroFuncT | None = None,
     /,
     *,
     name: str | None = None,
-    cls: type[C] = Command,
+    cls: type[C] = cast(type[C], Command),
     **attrs: Any,
 ) -> Callable[[CoroFuncT], C] | C:
     """|maybecallabledeco|
@@ -826,7 +831,7 @@ def command(  # type: ignore
     -------
     The created command.
     """
-    cls = cls or Command
+    cls = cls or cast(type[C], Command)
 
     def decorator(callback: CoroFuncT) -> C:
         if isinstance(callback, Command):
@@ -840,15 +845,17 @@ G = TypeVar("G", bound="Group[Any]", default="Group[Any]")
 
 
 @overload
-def group(callback: CallbackT[CogT, P, R], /) -> Group[CogT, P, R]: ...
+def group(callback: CallbackT[CogT, CallbackP, R], /) -> Group[CogT, CallbackP, R]: ...  # ty: ignore[invalid-type-variable-default]
 
 
 @overload
-def group(**kwargs: Unpack[CommandKwargsNoCls]) -> Callable[[CallbackT[CogT, P, R]], Group[CogT, P, R]]: ...
+def group(
+    **kwargs: Unpack[CommandKwargsNoCls],
+) -> Callable[[CallbackT[CogT, CallbackP, R]], Group[CogT, CallbackP, R]]: ...
 
 
 @overload
-def group(**kwargs: Unpack[CommandKwargs[G]]) -> Callable[[CallbackT[CogT, P, R]], G]: ...
+def group(**kwargs: Unpack[CommandKwargs[G]]) -> Callable[[CallbackT[CogT, CallbackP, R]], G]: ...
 
 
 def group(
@@ -904,12 +911,6 @@ def check(predicate: Callable[[Context], MaybeBool]) -> Check[MaybeBool]:
     predicate
         The registered check, this will always be a :term:`coroutine function` even if the original check wasn't.
     """
-
-    @overload
-    def inner(func: Context, /) -> MaybeBool: ...
-
-    @overload
-    def inner(func: MaybeCommandT, /) -> MaybeCommandT: ...
 
     @functools.partial(cast, Check[MaybeBool])
     def inner(func: Context | MaybeCommandT, /) -> MaybeBool | MaybeCommandT:

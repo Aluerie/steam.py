@@ -45,7 +45,7 @@ from .types.id import AppID, DepotID, ManifestID
 from .utils import DateTime, cached_slot_property
 
 if TYPE_CHECKING:
-    from collections.abc import AsyncGenerator, Generator, Mapping, Sequence
+    from collections.abc import AsyncGenerator, Generator, Sequence
     from datetime import datetime
     from typing import Never, Self
 
@@ -431,7 +431,7 @@ class ManifestPath(PurePosixPath):
             seen.add(tuple_parts)
             idx += 1
 
-        return path  # type: ignore  # cannot be unbound
+        return path
 
     def exists(self, *, follow_symlinks: bool = True) -> bool:
         """Return whether this path exists. Similar to :meth:`pathlib.Path.exists`."""
@@ -580,7 +580,7 @@ class ManifestPath(PurePosixPath):
 
     async def read_text(self, encoding: str = MISSING, errors: str = MISSING) -> str:
         """Read the contents of the file. Similar to :meth:`pathlib.Path.read_text`"""
-        contents = await self.read_bytes()
+        contents = await self.read_bytes()  # ty: ignore[invalid-argument-type]
         if encoding is MISSING:
             return contents.decode() if errors is MISSING else contents.decode(errors=errors)
 
@@ -764,9 +764,9 @@ class ContentServer(ID):  # is there any point having this inherit steamid?
             key = manifest._key = await self._state.fetch_depot_key(app_id, depot_id)
         for mapping in manifest._payload.mappings:
             if encrypted:
-                mapping.filename = utils.symmetric_decrypt(b64decode(mapping.filename), key).decode()  # type: ignore # key is never unbound
+                mapping.filename = utils.symmetric_decrypt(b64decode(mapping.filename), key).decode()
                 if mapping.linktarget:
-                    mapping.linktarget = utils.symmetric_decrypt(b64decode(mapping.linktarget), key).decode()  # type: ignore
+                    mapping.linktarget = utils.symmetric_decrypt(b64decode(mapping.linktarget), key).decode()
 
             mapping.chunks.sort(key=attrgetter("offset"), reverse=False)
 
@@ -849,7 +849,7 @@ class PrivateManifestInfo(ManifestInfo):
         self.branch = branch
 
     @cached_slot_property
-    def id(self) -> ManifestID:  # type: ignore
+    def id(self) -> ManifestID:
         if self.branch.password is None:
             raise ValueError("Cannot access the id of this depot as the password is not set.")
         cipher = Cipher(algorithms.AES(self.branch.password.encode("UTF-8")), modes.ECB())
@@ -860,7 +860,7 @@ class PrivateManifestInfo(ManifestInfo):
     @staticmethod
     def _get_id(depots: manifest.Depot, branch: Branch) -> VDFInt | None:
         try:
-            return depots["encryptedmanifests"][branch.name]["encrypted_gid_2"]  # type: ignore # I know hence why its in try except
+            return depots["encryptedmanifests"][branch.name]["encrypted_gid_2"]
         except KeyError:
             return None
 
@@ -903,7 +903,8 @@ class Depot(HeadlessDepot):
 
 
 class ProductInfo:
-    __slots__ = ()
+    if not TYPE_CHECKING:
+        __slots__ = ()
     _state: ConnectionState
     sha: str
     """The product info's SHA."""
@@ -935,7 +936,7 @@ def is_depot(item: tuple[str, Any]) -> TypeGuard[tuple[str, manifest.Depot]]:
         return True
 
 
-def maybe_get(map: Mapping[str, str | None] | str, key: str) -> int | None:
+def maybe_get(map: manifest.Manifest | str, key: str) -> int | None:
     if isinstance(map, str):
         return int(map)
     if (value := map.get(key)) is not None:
@@ -1094,7 +1095,7 @@ class AppInfo(ProductInfo, PartialApp[str]):
         """This app's parent."""
         self.demo_of_app = PartialApp(state, id=int(extended["demoofappid"])) if "demoofappid" in extended else None
 
-        depots: manifest.Depot = data.get("depots", MultiDict())  # type: ignore
+        depots = cast("manifest_.Depot", data.get("depots", MultiDict()))
         self._branches: dict[str, Branch] = {}
 
         for name, value in depots.get("branches", MultiDict()).items():
@@ -1115,7 +1116,7 @@ class AppInfo(ProductInfo, PartialApp[str]):
 
         for key, depot in filter(is_depot, depots.items()):
             id = DepotID(int(key))
-            if not depot:
+            if not depot:  # ty: ignore[redundant-condition]
                 depot = cast("manifest_.Depot", MultiDict(name=f"{self.name} ({id}) Depot"))
             name = depot.get("name")
             config = depot.get("config", MultiDict())
@@ -1123,7 +1124,7 @@ class AppInfo(ProductInfo, PartialApp[str]):
             shared_install = bool(int(shared_install)) if (shared_install := depot.get("sharedinstall")) else None
             system_defined = bool(int(system_defined)) if (system_defined := depot.get("system_defined")) else None
             try:
-                manifests = depot["manifests"]  # type: ignore  # I'm still acutely aware
+                manifests = depot["manifests"]
             except KeyError:
                 self.headless_depots.append(
                     HeadlessDepot(
@@ -1256,7 +1257,7 @@ class PackageInfo(ProductInfo, PartialPackage):
         proto: app_info.CMsgClientPicsProductInfoResponsePackageInfo,
     ):
         super().__init__(state, proto, id=proto.packageid)
-        self._apps = [PartialApp(state, id=id) for id in data["appids"].values()]
+        self._apps: list[PartialApp[None]] = [PartialApp(state, id=id) for id in data["appids"].values()]
         self.billing_type = BillingType.try_value(data["billingtype"])
         """The billing type for the package."""
         self.license_type = LicenseType.try_value(data["licensetype"])
@@ -1279,7 +1280,7 @@ class PackageInfo(ProductInfo, PartialPackage):
     @overload
     async def apps(self, *, language: None = ...) -> list[PartialApp[None]]: ...
 
-    async def apps(  # type: ignore[reportIncompatibleMethodOverride]
+    async def apps(  # type: ignore
         self,
         *,
         language: Language | None = None,

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Sequence
-from typing import TYPE_CHECKING, Final, Literal, NamedTuple, Protocol, runtime_checkable
+from typing import TYPE_CHECKING, Final, Literal, NamedTuple, Protocol, overload, runtime_checkable
 
 from typing_extensions import TypeVar
 
@@ -262,7 +262,15 @@ class UserBadges(Sequence[UserBadge[UserT]]):
     def __len__(self) -> int:
         return len(self.badges)
 
-    if not TYPE_CHECKING:
+    if TYPE_CHECKING:
+
+        @overload
+        def __getitem__(self, idx: int) -> UserBadge[UserT]: ...
+
+        @overload
+        def __getitem__(self, idx: slice) -> Sequence[UserBadge[UserT]]: ...
+
+    else:
 
         def __getitem__(self, idx):
             return self.badges[idx]

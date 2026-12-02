@@ -301,19 +301,19 @@ class StoreItem:
         return self._on_linux
 
 
-class AppStoreItem(StoreItem, PartialApp[str]):
+class AppStoreItem(StoreItem, PartialApp[str]):  # ty: ignore[instance-layout-conflict]
     """Represents an app fetched from the store."""
 
     __slots__ = StoreItem.SLOTS
 
 
-class PackageStoreItem(StoreItem, PartialPackage[str]):
+class PackageStoreItem(StoreItem, PartialPackage[str]):  # ty: ignore[instance-layout-conflict]
     """Represents a package fetched from the store."""
 
     __slots__ = StoreItem.SLOTS
 
 
-class BundleStoreItem(StoreItem, PartialBundle[str]):
+class BundleStoreItem(StoreItem, PartialBundle[str]):  # ty: ignore[instance-layout-conflict]
     """Represents a bundle fetched from the store."""
 
     __slots__ = StoreItem.SLOTS

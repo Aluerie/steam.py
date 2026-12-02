@@ -72,11 +72,6 @@ GroupT = TypeVar("GroupT", bound="Group | None", default="Group | None", covaria
 
 @dataclass(repr=False, slots=True)
 class _ChatGroupInvite(_Invite, _HasChatGroupMixin, Generic[ClanT, GroupT]):
-    if TYPE_CHECKING:
-        code: str | None
-        clan: ClanT
-        group: GroupT
-
     async def revoke(self) -> None:
         """Revoke the invite request."""
         await self._state.revoke_chat_group_invite(self.user.id64, self._chat_group._id)

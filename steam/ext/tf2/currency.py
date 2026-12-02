@@ -1,4 +1,3 @@
-# pyright: reportIncompatibleMethodOverride = none
 """A nice way to work with TF2's currencies."""
 
 from __future__ import annotations
@@ -93,16 +92,16 @@ class Metal(Fraction):
 
         return int(integer) * 9 + (digits[0] if fractional >= 0 else -digits[0])
 
-    def __add__(self, other: SupportsMetal) -> Metal:
+    def __add__(self, other: SupportsMetal) -> Metal:  # ty: ignore[incompatible-method-override]
         return Metal(super().__add__(Fraction(self.extract_scrap(other), 9)))
 
-    def __sub__(self, other: SupportsMetal) -> Metal:
+    def __sub__(self, other: SupportsMetal) -> Metal:  # ty: ignore[incompatible-method-override]
         return Metal(super().__sub__(Fraction(self.extract_scrap(other), 9)))
 
-    def __mul__(self, other: SupportsMetal) -> Metal:
+    def __mul__(self, other: SupportsMetal) -> Metal:  # ty: ignore[incompatible-method-override]
         return Metal(super().__mul__(Fraction(self.extract_scrap(other), 9)))
 
-    def __truediv__(self, other: SupportsMetal) -> Metal:
+    def __truediv__(self, other: SupportsMetal) -> Metal:  # ty: ignore[incompatible-method-override]
         return Metal(super().__truediv__(Fraction(self.extract_scrap(other), 9)))
 
     __radd__ = __add__  # type: ignore

@@ -197,7 +197,7 @@ class ConnectionState:
         self.handled_wallet = asyncio.Event()
         self.intents: Final = kwargs.get("intents", Intents.Safe)
         self.max_messages: int | None = kwargs.get("max_messages", 1000)
-        self.max_comments: int = kwargs.get("max_comments", 10000)
+        self.max_comments: int | None = kwargs.get("max_comments", 10000)
         self._process_comment_lock: asyncio.Lock = asyncio.Lock()
         self._processed_comment_ids: set[int] = set()
 
@@ -726,7 +726,7 @@ class ConnectionState:
         msg: player.GetAchievementsProgressResponse = await self.ws.send_proto_and_wait(
             player.GetAchievementsProgressRequest(
                 steamid=user_id64,
-                appids=cast(list[int], list(app_ids)),
+                appids=list(app_ids),
                 language=(language or self.language).api_name,
             )
         )
@@ -2173,7 +2173,7 @@ class ConnectionState:
             except KeyError:
                 log.debug("Ticket %r is not active", ticket)
 
-        if ticket.user == self.user:  # type: ignore  # ticket cannot be unbound
+        if ticket.user == self.user:
             return  # can't deactivate our own ticket?
         await self.send_auth_list()
 
@@ -2396,7 +2396,7 @@ class ConnectionState:
                             if comment.id in self._processed_comment_ids:
                                 log.debug("Ignoring processed comment: %s", comment.id)
                                 continue
-                            if len(self._processed_comment_ids) > self.max_comments:
+                            if self.max_comments is not None and len(self._processed_comment_ids) > self.max_comments:
                                 self._processed_comment_ids.pop()
                             self._processed_comment_ids.add(comment.id)
                         self.dispatch("comment", comment)
@@ -2449,7 +2449,7 @@ class ConnectionState:
         # assuming it's just broken for now
         msg: loyalty_rewards.GetReactionsResponse = await self.ws.send_um_and_wait(
             loyalty_rewards.GetReactionsRequest(
-                target_type=awardable.__class__._AWARDABLE_TYPE,
+                target_type=awardable._AWARDABLE_TYPE,
                 targetid=awardable.id,
             )
         )
@@ -2704,7 +2704,7 @@ class ConnectionState:
     async def fetch_published_files_with_author(
         self,
         published_file_ids: Iterable[PublishedFileID],
-        user: AuthorT,  # type: ignore  # I cba making an invariant version of this
+        user: AuthorT,
         revision: PublishedFileRevision,
         language: Language | None,
     ) -> list[PublishedFile[AuthorT] | None]:
@@ -2998,7 +2998,7 @@ class ConnectionState:
 
     @parser
     def handle_multi(self, msg: base.CMsgMulti) -> None:
-        data: bytearray = unpack_multi(msg) if msg.size_unzipped else msg.message_body  # type: ignore
+        data: bytes = unpack_multi(msg) if msg.size_unzipped else msg.message_body  # type: ignore
 
         while data:
             size = READ_U32(data)

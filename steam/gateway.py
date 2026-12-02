@@ -711,7 +711,7 @@ class SteamWebSocket:
                     await self._state.handle_close()
 
                 self.session_id = msg.header.session_id
-                self.id64 = msg.header.steam_id
+                self.id64 = ID64(msg.header.steam_id)
                 self._state.cell_id = msg.cell_id
 
                 self._keep_alive = KeepAliveHandler(

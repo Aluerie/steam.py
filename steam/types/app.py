@@ -146,6 +146,12 @@ class DLC(TypedDict):
     release_date: DLCReleaseDate
 
 
+class AppSuggestion(TypedDict):
+    name: str
+    id: str
+    type: str
+
+
 class Leaderboard(TypedDict):
     id: int
     name: str

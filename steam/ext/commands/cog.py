@@ -7,7 +7,7 @@ import sys
 import traceback
 from collections.abc import Callable, Mapping
 from copy import deepcopy
-from typing import TYPE_CHECKING, Any, Concatenate, Final, Generic, TypeAlias, overload
+from typing import TYPE_CHECKING, Any, ClassVar, Concatenate, Final, Generic, TypeAlias, overload
 
 from typing_extensions import TypeVar
 
@@ -15,15 +15,14 @@ from .commands import CogT, Command, Group, check
 from .utils import Coro
 
 if TYPE_CHECKING:
-    from steam.ext import commands
-
     from .bot import Bot
+    from .context import Context
 
 __all__ = ("Cog",)
 
 ListenerType: TypeAlias = Callable[..., Coro[None]]
 UnboundListenerType: TypeAlias = "Callable[Concatenate[CogT, ...], Coro[None]]"
-F = TypeVar("F", bound=UnboundListenerType)
+F = TypeVar("F", bound="UnboundListenerType[Any]")
 
 
 class CogCommands:
@@ -31,8 +30,7 @@ class CogCommands:
     def __get__(self, instance: None, owner: type[Cog]) -> set[Command[None]]: ...
 
     @overload
-    def __get__(self, instance: CogT, owner: type[CogT]) -> set[Command[CogT]]:  # type: ignore
-        ...
+    def __get__(self, instance: CogT, owner: type[CogT]) -> set[Command[CogT]]: ...
 
     def __get__(self, instance: Cog | None, owner: type[Cog]) -> Any:
         commands = owner.__commands__
@@ -44,8 +42,7 @@ class CogCommands:
 
 class CogListeners:
     @overload
-    def __get__(self, instance: None, owner: type[CogT]) -> list[tuple[str, UnboundListenerType[CogT]]]:  # type: ignore
-        ...
+    def __get__(self, instance: None, owner: type[CogT]) -> list[tuple[str, UnboundListenerType[CogT]]]: ...
 
     @overload
     def __get__(self, instance: Cog, owner: type[Cog]) -> list[tuple[str, ListenerType]]: ...
@@ -53,11 +50,13 @@ class CogListeners:
     def __get__(self, instance: Cog | None, owner: type[Cog]) -> Any:
         if instance is None:
             return [
-                (listener.__name__, listener) for listeners in owner.__listeners__.values() for listener in listeners
+                (listener.__name__, listener)  # ty: ignore[missing-attribute]
+                for listeners in owner.__listeners__.values()
+                for listener in listeners
             ]
 
         return [
-            (listener.__name__, getattr(instance, listener.__name__))
+            (listener.__name__, getattr(instance, listener.__name__))  # ty: ignore[missing-attribute]
             for listeners in owner.__listeners__.values()
             for listener in listeners
         ]
@@ -101,22 +100,22 @@ class Cog(Generic[BotT]):
         The cleaned up doc-string for the cog.
     """
 
-    __commands__: Final[Mapping[str, Command[None]]]
-    __listeners__: Final[Mapping[str, list[UnboundListenerType]]]
-    command_attrs: Final[Mapping[str, Any]]
-    qualified_name: Final[str]
-    description: Final[str | None]
-    bot: Final[BotT]
+    __commands__: ClassVar[Mapping[str, Command[None]]]
+    __listeners__: ClassVar[Mapping[str, list[UnboundListenerType]]]
+    command_attrs: ClassVar[Mapping[str, Any]]
+    qualified_name: ClassVar[str]
+    description: ClassVar[str | None]
+    bot: BotT
 
     def __init_subclass__(
         cls, name: str | None = None, command_attrs: dict[str, Any] | None = None, **kwargs: Any
     ) -> None:
-        cls.qualified_name = name or cls.__name__  # type: ignore
-        cls.command_attrs = command_attrs or {}  # type: ignore
-        cls.description = inspect.cleandoc(cls.__doc__) if cls.__doc__ is not None else None  # type: ignore
+        cls.qualified_name = name or cls.__name__
+        cls.command_attrs = command_attrs or {}
+        cls.description = inspect.cleandoc(cls.__doc__) if cls.__doc__ is not None else None
 
-        cls.__listeners__ = {}  # type: ignore
-        cls.__commands__ = {}  # type: ignore
+        cls.__listeners__ = {}
+        cls.__commands__ = {}
         for name, attr in inspect.getmembers(cls):
             if name.startswith(("bot_", "cog_")) and getattr(Cog, name, None) is None:
                 raise TypeError(
@@ -132,7 +131,7 @@ class Cog(Generic[BotT]):
                             if name not in child.__original_kwargs__:
                                 setattr(child, name, value)
                 else:
-                    cls.__commands__[name] = attr  # type: ignore
+                    cls.__commands__[name] = attr
 
                 for name, value in cls.command_attrs.items():
                     if name not in attr.__original_kwargs__:
@@ -175,13 +174,13 @@ class Cog(Generic[BotT]):
 
         def decorator(coro: F) -> F:
             if not inspect.iscoroutinefunction(coro):
-                raise TypeError(f"Listeners must be coroutine functions, {coro.__name__} is {type(coro).__name__}")
+                raise TypeError(f"Listeners must be coroutine functions, {coro.__name__} is {type(coro).__name__}")  # ty: ignore[missing-attribute]
             coro.__event_name__ = coro.__name__ if callable(name) else name  # type: ignore
             return coro
 
-        return decorator(name) if callable(name) else decorator
+        return decorator if name is None or isinstance(name, str) else decorator(name)
 
-    async def cog_command_error(self, ctx: commands.Context[Bot], error: Exception) -> None:
+    async def cog_command_error(self, ctx: Context[Bot], error: Exception) -> None:
         """A special method that is called when an error is dispatched inside this cog. This is similar to
         :func:`~commands.Bot.on_command_error` except it only applies to the commands inside this cog.
 
@@ -195,7 +194,7 @@ class Cog(Generic[BotT]):
         print(f"Ignoring exception in command {ctx.command}:", file=sys.stderr)
         traceback.print_exception(type(error), error, error.__traceback__, file=sys.stderr)
 
-    async def cog_check(self, ctx: commands.Context[Bot]) -> bool:
+    async def cog_check(self, ctx: Context[Bot]) -> bool:
         """A special method that registers as a :func:`commands.check` for every command and subcommand in this cog.
 
         Parameters
@@ -205,7 +204,7 @@ class Cog(Generic[BotT]):
         """
         raise NotImplementedError
 
-    async def bot_check(self, ctx: commands.Context[Bot]) -> bool:
+    async def bot_check(self, ctx: Context[Bot]) -> bool:
         """A special method that registers as a :meth:`commands.Bot.check` globally.
 
         Parameters
@@ -223,7 +222,7 @@ class Cog(Generic[BotT]):
 
     async def _inject(self, bot: BotT) -> None:  # type: ignore
         cls = self.__class__
-        self.bot = bot  # type: ignore
+        self.bot = bot
         if cls.bot_check is not Cog.bot_check:
             bot.add_check(check(self.bot_check))
 

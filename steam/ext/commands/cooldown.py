@@ -20,7 +20,7 @@ __all__ = (
 
 
 class BucketTypeType:
-    def __new__(cls, *values: int | None) -> Self:
+    def __new__(cls, *values: object) -> Self:
         return cast(Self, values)
 
 
@@ -69,12 +69,14 @@ class BucketType(IntEnum):
                 return BucketTypeType((ctx.clan and ctx.author.top_role and ctx.author.top_role.id), ctx.author.id)
             case BucketType.Channel:
                 if hasattr(ctx.channel, "id"):
-                    return BucketTypeType(ctx.channel.id)  # type: ignore
+                    return BucketTypeType(ctx.channel.id)
                 return BucketTypeType(ctx.author.id)
             case BucketType.Admin:
                 return BucketTypeType((ctx.clan and (ctx.author in ctx.clan.officers)), ctx.author.id)
             case BucketType.ChatGroup:
                 return BucketTypeType((ctx.clan or ctx.group or ctx.author).id)
+            case _:
+                raise ValueError(f"Unknown bucket type {self!r}")
 
 
 class Cooldown:

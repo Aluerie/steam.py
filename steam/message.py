@@ -56,12 +56,12 @@ class UserMessage(Message[UserMessageAuthorT, "UserChannel"]):
         reaction = MessageReaction(
             self._state,
             self,
-            emoticon if isinstance(emoticon, Emoticon) else None,  # type: ignore
-            emoticon if isinstance(emoticon, Sticker) else None,  # type: ignore
+            emoticon if isinstance(emoticon, Emoticon) else None,
+            emoticon if isinstance(emoticon, Sticker) else None,
             self._state.user,
             DateTime.now(),
             self.ordinal,
-        )
+        )  # ty: ignore[no-matching-overload]
         if add:
             self.reactions.append(reaction)
         else:
@@ -79,9 +79,7 @@ class UserMessage(Message[UserMessageAuthorT, "UserChannel"]):
         await self._state.ack_user_message(self.channel.participant.id64, int(self.created_at.timestamp()))
 
 
-GroupMessageAuthorT = TypeVar(
-    "GroupMessageAuthorT", bound="PartialMember", default="PartialMember | GroupMember", covariant=True
-)
+GroupMessageAuthorT = TypeVar("GroupMessageAuthorT", bound="PartialMember", default="PartialMember", covariant=True)
 
 
 class GroupMessage(ChatMessage[GroupMessageAuthorT, "GroupMember", "GroupChannel"]):
@@ -96,9 +94,7 @@ class GroupMessage(ChatMessage[GroupMessageAuthorT, "GroupMember", "GroupChannel
         super().__init__(proto, channel, author)
 
 
-ClanMessageAuthorT = TypeVar(
-    "ClanMessageAuthorT", bound="PartialMember", default="PartialMember | ClanMember", covariant=True
-)
+ClanMessageAuthorT = TypeVar("ClanMessageAuthorT", bound="PartialMember", default="PartialMember", covariant=True)
 
 
 class ClanMessage(ChatMessage[ClanMessageAuthorT, "ClanMember", "ClanChannel"]):

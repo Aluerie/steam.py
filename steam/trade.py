@@ -162,7 +162,7 @@ class Asset(AssetMixin, Generic[OwnerT]):
         )
 
 
-class Item(Asset[OwnerT], DescriptionMixin):
+class Item(Asset[OwnerT], DescriptionMixin):  # ty: ignore[instance-layout-conflict]
     """Represents an item in a User's inventory."""
 
     __slots__ = DescriptionMixin.SLOTS
@@ -186,7 +186,7 @@ class InventoryGenericAlias(types.GenericAlias):
         result.__init__(*args, **kwargs)
         return result
 
-    def __mro_entries__(self, bases: tuple[type, ...]) -> tuple[type]:
+    def __mro_entries__(self, bases: tuple[type, ...]) -> tuple[type]:  # ty: ignore[incompatible-method-override]
         # if we are subclassing we should return a new class that already has __orig_class__
 
         class BaseInventory(*super().__mro_entries__(bases)):  # type: ignore
@@ -262,7 +262,15 @@ class Inventory(Generic[ItemT, OwnerT], Sequence[ItemT]):
     def __len__(self) -> int:
         return len(self.items)
 
-    if not TYPE_CHECKING:
+    if TYPE_CHECKING:
+
+        @overload
+        def __getitem__(self, idx: int) -> ItemT: ...
+
+        @overload
+        def __getitem__(self, idx: slice) -> Sequence[ItemT]: ...
+
+    else:
         __class_getitem__ = classmethod(InventoryGenericAlias)
 
         def __getitem__(self, idx):
@@ -437,7 +445,7 @@ class TradeOffer(Generic[ReceivingAssetT, SendingAssetT, UserT]):
         trade.user = user
         return cast(
             "TradeOffer[Item[UserT], Item[ClientUser], UserT]",
-            trade._update(data, sending=sending, receiving=receiving),
+            trade._update(data, sending=sending, receiving=receiving),  # ty: ignore[no-matching-overload]
         )
 
     @classmethod
@@ -450,12 +458,12 @@ class TradeOffer(Generic[ReceivingAssetT, SendingAssetT, UserT]):
         user = cast("UserT", state.get_partial_user(data["steamid_other"]))
         trade = cls(
             receiving=[
-                MovedItem(state, description | asset, user)
+                MovedItem(state, {**description, **asset}, user)
                 for asset, description in itertools.product(data.get("assets_received", ()), descriptions)
                 if description["instanceid"] == asset["instanceid"] and description["classid"] == asset["classid"]
             ],
             sending=[
-                MovedItem(state, description | asset, state.user)
+                MovedItem(state, {**description, **asset}, state.user)
                 for asset, description in itertools.product(data.get("assets_given", ()), descriptions)
                 if description["instanceid"] == asset["instanceid"] and description["classid"] == asset["classid"]
             ],
@@ -659,7 +667,7 @@ class TradeOffer(Generic[ReceivingAssetT, SendingAssetT, UserT]):
 
     async def counter(
         self: TradeOffer[Asset[UserT], Asset[ClientUser], UserT],
-        trade: TradeOffer[Asset[UserT], Asset[ClientUser], Any],
+        trade: TradeOffer[Asset[UserT], Asset[ClientUser], Any],  # ty: ignore[invalid-generic-class]
         /,
     ) -> None:
         """Counter a trade offer from an :class:`User`.

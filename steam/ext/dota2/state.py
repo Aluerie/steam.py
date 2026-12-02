@@ -59,7 +59,7 @@ ResponseT = TypeVar("ResponseT", bound=GCProtobufMessage)
 
 
 class GCState(GCState_[Any]):  # TODO: implement basket-analogy for dota2
-    client: Client  # type: ignore  # PEP 705
+    client: Client
     _users: WeakValueDictionary[ID32, User]
     _APP = DOTA2  # type: ignore
 

@@ -39,7 +39,7 @@ def READ_F32(
 
 
 class GCState(GCState_[Backpack]):
-    client: Client  # type: ignore  # PEP 705
+    client: Client
     _users: WeakValueDictionary[ID32, User]
     _APP = CSGO  # type: ignore
 
@@ -210,8 +210,8 @@ class GCState(GCState_[Backpack]):
                 self.set("contained_item_count", READ_U32(item_count.value_bytes) if item_count is not None else 0)
 
             elif not isinstance(gc_item, CasketItem) and gc_item.id in self.casket_items:
-                del self.casket_items[gc_item.id]
-                del self.waiting_for_casket_items[gc_item.id]
+                del self.casket_items[AssetID(gc_item.id)]
+                del self.waiting_for_casket_items[AssetID(gc_item.id)]
 
             elif isinstance(gc_item, CasketItem):
                 self.waiting_for_casket_items[gc_item.id].set_result(gc_item)

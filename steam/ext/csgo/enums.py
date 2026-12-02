@@ -125,7 +125,7 @@ class Rank(IntEnum):
     TheGlobalElite              = 18
 
     @classproperty
-    def DISPLAY_NAMES(cls: type[Self]) -> Mapping[Rank, str]:  # type: ignore
+    def DISPLAY_NAMES(cls: type[Self]) -> Mapping[Rank, str]:
         return {
             cls.NotRanked:                   "Not Ranked",
             cls.SilverI:                     "Silver I",

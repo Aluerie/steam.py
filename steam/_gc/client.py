@@ -33,10 +33,10 @@ class ClientUser(ClientUser_):
     async def inventory(
         self, app: App, *, context_id: int | None = None, language: Language | None = None
     ) -> Inventory[Item[Self], Self]:
-        return (  # type: ignore
+        return (
             self._state.backpacks[app.id]
             if app.id in self._state.backpacks and self._state._gc_ready.is_set()
-            else await super().inventory(app, context_id=context_id, language=language)
+            else await super().inventory(app, context_id=context_id, language=language)  # ty: ignore[invalid-explicit-return]
         )
 
 
@@ -47,7 +47,7 @@ class Client(Client_):
     _ClientUserCls: ClassVar[type[ClientUser]] = ClientUser  # ideally one day this will be a generic
     _GC_BASES: Final[tuple[type[GCState[Any]], ...]] = ()
     _GC_APPS: Final[Mapping[AppID, App]] = {}
-    user: cached_property[Self, ClientUser]  # type: ignore
+    user: cached_property[Self, ClientUser]
 
     def __init_subclass__(cls) -> None:
         bases = [base for base in cls.__mro__ if issubclass(base, Client) and base is not Client]

@@ -236,7 +236,7 @@ class Avatar(_IOMixin):
         self._suffix = suffix
 
     @property
-    def url(self) -> str:
+    def url(self) -> str:  # ty: ignore[incompatible-property-override]
         """The URL of the avatar. Uses the large (184x184 px) image URL."""
         return f"https://avatars.cloudflare.steamstatic.com/{self.sha.hex()}_{self._suffix}.jpg"
 
@@ -338,12 +338,30 @@ class DescriptionMixin(AssetMixin, Protocol):
         "_market_fee_app_id",
         "_is_tradable",
         "_is_marketable",
-    )
+    )  # ty: ignore[ambiguous-protocol-member]
     if not TYPE_CHECKING:
         __slots__ = ()
 
     _app_id: AppID
     class_id: ClassID
+    if TYPE_CHECKING:
+        name: str
+        type: str
+        tags: list[econ.ItemTag]
+        colour: int | None
+        icon: CDNAsset | None
+        display_name: str
+        market_hash_name: str
+        descriptions: list[econ.ItemDescriptionLine]
+        owner_descriptions: list[econ.ItemDescriptionLine]
+        fraud_warnings: list[str]
+        actions: list[econ.ItemAction]
+        owner_actions: list[econ.ItemAction]
+        market_actions: list[econ.ItemAction]
+        market_fee: int
+        _market_fee_app_id: AppID
+        _is_tradable: bool
+        _is_marketable: bool
 
     def __init__(self, state: ConnectionState, description: econ.ItemDescription):
         self.name = description.market_name

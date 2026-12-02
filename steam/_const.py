@@ -1,4 +1,3 @@
-# pyright: reportUnnecessaryTypeIgnoreComment=false
 """
 Various constants/types for use around the library.
 
@@ -16,7 +15,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from functools import partial
 from io import BytesIO, StringIO
-from typing import TYPE_CHECKING, Any, Final, Literal, Protocol, TypeAlias, TypeVar, cast, final
+from typing import TYPE_CHECKING, Annotated, Any, Final, Literal, Protocol, TypeAlias, TypeVar, cast, final
 
 from multidict import MultiDict
 from yarl import URL as _URL
@@ -34,7 +33,7 @@ DOCS_BUILDING: bool = getattr(builtins, "__sphinx__", False)
 
 HAS_ORJSON = False
 try:
-    import orjson  # type: ignore
+    import orjson
 except ModuleNotFoundError:
     import json
 
@@ -54,7 +53,7 @@ else:
     @partial(cast, Callable[[Any], str])
     def json_dumps(
         obj: Any,
-        __func: Callable[[Any], bytes] = orjson.dumps,  # type: ignore
+        __func: Callable[[Any], bytes] = orjson.dumps,
         __decoder: Callable[[bytes], str] = bytes.decode,
         /,
     ) -> str:
@@ -66,13 +65,13 @@ JSON_DUMPS: Final = json_dumps
 
 
 try:
-    import orvdf  # type: ignore
+    import orvdf
 except ModuleNotFoundError:
     import vdf
 
     def _multi_dict_ify(
         x: Any,
-        __isinstance=isinstance,  # type: ignore
+        __isinstance=isinstance,
         __vdf_dict=vdf.VDFDict,
         __multi_dict: type[MultiDict[Any]] = MultiDict,
         /,
@@ -87,7 +86,7 @@ except ModuleNotFoundError:
 
     def vdf_loads(
         s: str,
-        __func: Callable[..., Any] = vdf.parse,  # type: ignore
+        __func: Callable[..., Any] = vdf.parse,
         __mapper: type[vdf.VDFDict] = vdf.VDFDict,
         __multi_dict_ify: Callable[[vdf.VDFDict], MultiDict[Any]] = _multi_dict_ify,
         __string_io: type[StringIO] = StringIO,
@@ -97,7 +96,7 @@ except ModuleNotFoundError:
 
     def vdf_binary_loads(
         s: bytes,
-        __func: Callable[..., Any] = vdf.binary_load,  # type: ignore
+        __func: Callable[..., Any] = vdf.binary_load,
         __mapper: type[vdf.VDFDict] = vdf.VDFDict,
         __multi_dict_ify: Callable[[vdf.VDFDict], MultiDict[Any]] = _multi_dict_ify,
         __bytes_io: type[BytesIO] = BytesIO,
@@ -106,8 +105,8 @@ except ModuleNotFoundError:
         return __multi_dict_ify(__func(__bytes_io(s), mapper=__mapper))
 
 else:
-    vdf_loads = orvdf.loads  # type: ignore
-    vdf_binary_loads = orvdf.binary_loads  # type: ignore
+    vdf_loads = orvdf.loads
+    vdf_binary_loads = orvdf.binary_loads
 
 VDF_LOADS: Final = cast(Callable[[str], VDFDict], vdf_loads)
 VDF_BINARY_LOADS: Final = cast(Callable[[bytes], BinaryVDFDict], vdf_binary_loads)
@@ -115,7 +114,7 @@ VDF_BINARY_LOADS: Final = cast(Callable[[bytes], BinaryVDFDict], vdf_binary_load
 HTML_PARSER: Final = "lxml-xml" if importlib.util.find_spec("lxml") else "html.parser"
 
 try:
-    from asyncio import TaskGroup as TaskGroup, timeout as timeout  # type: ignore
+    from asyncio import TaskGroup as TaskGroup, timeout as timeout
 except ImportError:
     from taskgroup import TaskGroup as TaskGroup, timeout as timeout  # type: ignore
 
@@ -187,13 +186,13 @@ _TT_IDComp = TypeVar("_TT_IDComp", bound=type[_IDComparable])
 
 def impl_eq_via_id(cls: _TT_IDComp) -> _TT_IDComp:
     def __eq__(self: _IDComparable, other: object, /) -> bool:
-        return isinstance(other, cls) and self.id == other.id  # type: ignore
+        return isinstance(other, cls) and self.id == other.id
 
     def __hash__(self: _IDComparable) -> int:
         return hash(self.id)
 
-    cls.__eq__ = __eq__
-    cls.__hash__ = __hash__
+    cls.__eq__ = __eq__  # ty: ignore[invalid-assignment]
+    cls.__hash__ = __hash__  # ty: ignore[invalid-assignment]
     return cls
 
 
@@ -212,11 +211,7 @@ class _HasChatGroupMixin(Protocol):
 T_co = TypeVar("T_co", covariant=True)
 
 
-class _ReadOnlyProto(Protocol[T_co]):
-    def __get__(self, __instance: Any, __owner: type) -> T_co: ...
-
-
-ReadOnly: TypeAlias = T_co | _ReadOnlyProto[T_co]
+ReadOnly: TypeAlias = Annotated[T_co, "read-only"]
 """PEP 705 style read only, should make things a easier transition when the feature gets added to nominal classes.
 
 Currently does not mean anything to a type checker really.

@@ -9,7 +9,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import timedelta
 from operator import itemgetter
-from typing import TYPE_CHECKING, Final, Generic, TypeVar, cast, overload
+from typing import TYPE_CHECKING, Any, Final, Generic, TypeVar, cast, overload
 
 from ... import abc, user, utils
 from ..._const import timeout
@@ -165,7 +165,7 @@ class PartialUser(abc.PartialUser):
         return Matches([Match(self._state, match, players) for match in msg.matches], msg.streams, msg.tournamentinfo)
 
 
-class User(PartialUser, user.User):  # type: ignore
+class User(PartialUser, user.User):
     __slots__ = ()
 
 
@@ -175,8 +175,7 @@ class ClientUser(PartialUser, ClientUser_):  # type: ignore
     if TYPE_CHECKING:
 
         @overload
-        async def inventory(self, app: Literal[CSGO], *, language: object = ...) -> Backpack:  # type: ignore
-            ...
+        async def inventory(self, app: Literal[CSGO], *, language: object = ...) -> Backpack: ...
 
         @overload
         async def inventory(self, app: App, *, language: Language | None = None) -> Inventory[Item[Self], Self]:  # type: ignore
@@ -186,10 +185,10 @@ class ClientUser(PartialUser, ClientUser_):  # type: ignore
         return ProfileInfo(self, self._profile_info_msg)
 
     @utils.todo
-    async def live_games(self) -> ...: ...
+    async def live_games(self) -> Any: ...
 
 
-class MatchPlayer(PartialUser, user.WrapsUser):  # type: ignore
+class MatchPlayer(PartialUser, user.WrapsUser):
     kills: int
     assists: int
     deaths: int

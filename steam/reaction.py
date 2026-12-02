@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import AsyncGenerator, Mapping
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Final, Protocol, cast, overload
+from typing import TYPE_CHECKING, Any, Final, Protocol, cast, overload
 
 from yarl import URL
 
@@ -20,7 +20,6 @@ if TYPE_CHECKING:
     from aiohttp import StreamReader
 
     from .message import Message
-    from .protobufs.friend_messages import EMessageReactionType
     from .protobufs.friends import (
         CMsgClientEmoticonListEffect as ClientEffectProto,
         CMsgClientEmoticonListEmoticon as ClientEmoticonProto,
@@ -141,8 +140,7 @@ class PartialMessageReaction:
     if TYPE_CHECKING:
 
         @overload
-        def __init__(self, _state: ConnectionState, message: Message, emoticon: Emoticon, sticker: None) -> None:  # type: ignore
-            ...
+        def __init__(self, _state: ConnectionState, message: Message, emoticon: Emoticon, sticker: None) -> None: ...
 
         @overload
         def __init__(self, _state: ConnectionState, message: Message, emoticon: None, sticker: Sticker) -> None: ...
@@ -167,7 +165,7 @@ class MessageReaction(PartialMessageReaction):
     if TYPE_CHECKING:
 
         @overload
-        def __init__(  # type: ignore
+        def __init__(
             self,
             _state: ConnectionState,
             message: Message,
@@ -233,16 +231,13 @@ class BaseEmoticon(_IOMixin):
         return hash(self.name)
 
     @property
-    def url(self) -> str:
+    def url(self) -> str:  # ty: ignore[incompatible-property-override]
         raise NotImplementedError
 
 
-EMOTICON_TYPE = EChatRoomMessageReactionType.Emoticon
-STICKER_TYPE = EChatRoomMessageReactionType.Sticker
-
-if TYPE_CHECKING:  # until actual intersection types are added this will have to do
-    assert isinstance(EMOTICON_TYPE, EMessageReactionType)
-    assert isinstance(STICKER_TYPE, EMessageReactionType)
+# these are also used as an EMessageReactionType, which has the same values
+EMOTICON_TYPE: Any = EChatRoomMessageReactionType.Emoticon
+STICKER_TYPE: Any = EChatRoomMessageReactionType.Sticker
 
 
 class Emoticon(BaseEmoticon):

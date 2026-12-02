@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Generic
+from typing import TYPE_CHECKING, Generic, cast
 
 from typing_extensions import TypeVar
 
@@ -32,7 +32,7 @@ NameT = TypeVar("NameT", bound=str | None, default=str | None, covariant=True)
 class Category(Generic[NameT]):
     __slots__ = ("_state", "id", "name")
 
-    def __init__(self, _state: ConnectionState, id: int, name: NameT = None):
+    def __init__(self, _state: ConnectionState, id: int, name: NameT = cast(NameT, None)):
         self._state = _state
         self.id = id
         self.name = name
@@ -74,7 +74,7 @@ class StoreCategory(Category[str]):
 class Genre(Generic[NameT]):
     __slots__ = ("_state", "id", "name")
 
-    def __init__(self, _state: ConnectionState, id: int, name: NameT = None):
+    def __init__(self, _state: ConnectionState, id: int, name: NameT = cast(NameT, None)):
         self._state = _state
         self.id = id
         self.name = name
@@ -96,7 +96,7 @@ class StoreGenre(Genre[str]): ...
 class Tag(Generic[NameT]):
     __slots__ = ("_state", "id", "name")
 
-    def __init__(self, _state: ConnectionState, id: int, name: NameT = None):
+    def __init__(self, _state: ConnectionState, id: int, name: NameT = cast(NameT, None)):
         self._state = _state
         self.id = id
         self.name = name

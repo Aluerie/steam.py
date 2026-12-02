@@ -35,7 +35,7 @@ class CollectionDict(TypedVDFDict):
     name: str
     description: str
     is_reference_collection: VDFBool
-    items: MultiDict[int]
+    items: MultiDict[int]  # ty: ignore[incompatible-attribute-override]
 
 
 class OperationInfo(TypedVDFDict):
@@ -74,7 +74,7 @@ class AttributeInfo(TypedVDFDict):
 
 class ItemSet(TypedVDFDict):
     name: str
-    items: MultiDict[Literal["1"]]
+    items: MultiDict[Literal["1"]]  # ty: ignore[incompatible-attribute-override]
     attributes: MultiDict[MultiDict[str]]
     store_bundle: NotRequired[str]
 
@@ -115,7 +115,7 @@ class Schema(TypedVDFDict):
     item_collections: MultiDict[CollectionDict]
     operations: MultiDict[OperationInfo]
     prefabs: MultiDict[MultiDict[Any]]  # there are too many options for this for me to type them for now TODO
-    items: MultiDict[ItemInfo]
+    items: MultiDict[ItemInfo]  # ty: ignore[incompatible-attribute-override]
     attributes: MultiDict[AttributeInfo]
     item_criteria_templates: MultiDict[MultiDict[str]]
     random_attribute_templates: MultiDict[MultiDict[str]]

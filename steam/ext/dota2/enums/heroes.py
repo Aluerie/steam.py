@@ -152,7 +152,7 @@ class Hero(IntEnum):
     Largo = 155
 
     @classproperty
-    def DISPLAY_NAMES(cls: type[Self]) -> Mapping[Hero, str]:  # type: ignore
+    def DISPLAY_NAMES(cls: type[Self]) -> Mapping[Hero, str]:
         return {
             cls.NONE: "None",  # happens when player disconnects or hasn't picked yet.
             cls.AntiMage: "Anti-Mage",
@@ -300,7 +300,7 @@ class Hero(IntEnum):
         return bool(self.value)
 
     @classproperty
-    def NPC_NAMES(cls: type[Self]) -> Mapping[Hero, str]:  # type: ignore
+    def NPC_NAMES(cls: type[Self]) -> Mapping[Hero, str]:
         return {
             cls.AntiMage: "npc_dota_hero_antimage",
             cls.Axe: "npc_dota_hero_axe",

@@ -18,7 +18,7 @@ import traceback
 from collections.abc import Callable, Iterable, Sequence
 from pathlib import Path
 from types import MappingProxyType, ModuleType
-from typing import TYPE_CHECKING, Any, TypeAlias, TypeVar, overload
+from typing import TYPE_CHECKING, Any, TypeAlias, TypeVar, cast, overload
 
 from ... import _const, utils
 from ...client import Client, ClientKwargs, F, log
@@ -367,7 +367,7 @@ class Bot(GroupMixin, Client):
         name
             The name of the event to listen for. Defaults to ``func.__name__``.
         """
-        name = name or func.__name__
+        name = name or func.__name__  # ty: ignore[missing-attribute]
 
         if not inspect.iscoroutinefunction(func):
             raise TypeError(f"Listeners must be coroutines, {name} is {type(func).__name__}")
@@ -387,7 +387,7 @@ class Bot(GroupMixin, Client):
         name
             The name of the event to remove. Defaults to ``func.__name__``.
         """
-        name = name or func.__name__
+        name = name or func.__name__  # ty: ignore[missing-attribute]
 
         try:
             self.__listeners__[name].remove(func)
@@ -411,10 +411,10 @@ class Bot(GroupMixin, Client):
         """
 
         def decorator(coro: F) -> F:
-            self.add_listener(coro, coro.__name__ if callable(name) else name)
+            self.add_listener(coro, coro.__name__ if callable(name) else name)  # ty: ignore[missing-attribute]
             return coro
 
-        return decorator(name) if callable(name) else decorator
+        return decorator if name is None or isinstance(name, str) else decorator(name)
 
     def check(self, predicate: Callable[[Context], MaybeBool]) -> Check[MaybeBool]:
         """Register a global check for all commands. This is similar to :func:`commands.check`."""
@@ -465,7 +465,7 @@ class Bot(GroupMixin, Client):
         """Register a :ref:`coroutine <coroutine>` to be ran before any arguments are parsed."""
 
         if not inspect.iscoroutinefunction(coro):
-            raise TypeError(f"Hook for {coro.__name__} must be a coroutine")
+            raise TypeError(f"Hook for {coro.__name__} must be a coroutine")  # ty: ignore[missing-attribute]
         self._before_hook = coro
         return coro
 
@@ -473,7 +473,7 @@ class Bot(GroupMixin, Client):
         """Register a :ref:`coroutine <coroutine>` to be ran after a command has been invoked."""
 
         if not inspect.iscoroutinefunction(coro):
-            raise TypeError(f"Hook for {coro.__name__} must be a coroutine")
+            raise TypeError(f"Hook for {coro.__name__} must be a coroutine")  # ty: ignore[missing-attribute]
         self._after_hook = coro
         return coro
 
@@ -518,7 +518,7 @@ class Bot(GroupMixin, Client):
             self.dispatch("command_error", ctx, CommandNotFound(f"The command {ctx.invoked_with!r} was not found"))
 
     # TODO look into removing the Any
-    async def get_context(self, message: Message[Any], *, cls: type[C] = Context) -> C:
+    async def get_context(self, message: Message[Any], *, cls: type[C] = cast(type[C], Context)) -> C:
         """Get the context for a certain message.
 
         Parameters
@@ -536,7 +536,7 @@ class Bot(GroupMixin, Client):
 
         lex.position = len(prefix)
         invoked_with = lex.read()
-        command = self.__commands__.get(invoked_with)  # type: ignore  # str | None is safe to pass here
+        command = self.__commands__.get(invoked_with)
         for command_name in lex:
             try:
                 command = command.__commands__[command_name]  # type: ignore

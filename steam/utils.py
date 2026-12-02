@@ -169,15 +169,14 @@ class cached_property(Generic[_SelfT, _T_co]):
     def __get__(self, instance: None, _) -> Self: ...
 
     @overload
-    def __get__(self, instance: _SelfT, _) -> _T_co:  # type: ignore
-        ...
+    def __get__(self, instance: _SelfT, _) -> _T_co: ...
 
     def __get__(self, instance: _SelfT | None, _) -> _T_co | Self:
         if instance is None:
             return self
 
         value = self.function(instance)
-        setattr(instance, self.function.__name__, value)
+        setattr(instance, self.function.__name__, value)  # ty: ignore[missing-attribute]
 
         return value
 
@@ -223,8 +222,7 @@ class CachedSlotProperty(Generic[_SelfT, _T_co]):
     def __get__(self, instance: None, _) -> Self: ...
 
     @overload
-    def __get__(self, instance: _SelfT, _) -> _T_co:  # type: ignore
-        ...
+    def __get__(self, instance: _SelfT, _) -> _T_co: ...
 
     def __get__(self, instance: _SelfT | None, _) -> _T_co | Self:
         if instance is None:
@@ -807,7 +805,7 @@ def find(predicate: Callable[[_T], bool], iterable: _Iter[_T], /) -> _T | Coro[_
     if hasattr(iterable, "__aiter__"):  # isinstance(iterable, collections.abc.AsyncIterable) is too slow
         return anext((element async for element in iterable if predicate(element)), None)  # type: ignore
     else:
-        return next((element for element in iterable if predicate(element)), None)  # type: ignore
+        return next((element for element in iterable if predicate(element)), None)
 
 
 def _get(
@@ -882,7 +880,7 @@ def get(iterable: _Iter[_T], /, **attrs: Any) -> _T | Coro[_T | None] | None:
     return (
         _aget(iterable, **attrs)  # type: ignore
         if hasattr(iterable, "__aiter__")  # isinstance(iterable, collections.abc.AsyncIterable) is too slow
-        else _get(iterable, **attrs)  # type: ignore
+        else _get(iterable, **attrs)
     )
 
 

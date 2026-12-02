@@ -106,7 +106,12 @@ class HTTPClient:
         r = data = None
         for tries in range(5):
             async with self._session.request(
-                method, url, **kwargs, proxy=self.proxy, proxy_auth=self.proxy_auth, ssl=self.ssl
+                method,
+                url,
+                **kwargs,
+                proxy=self.proxy,
+                proxy_auth=self.proxy_auth,
+                ssl=self.ssl,  # ty: ignore[invalid-argument-type]
             ) as r:  # noqa: F811
                 log.debug("%s %s with PAYLOAD: %s has returned %d", method, r.url, payload, r.status)
 
@@ -176,7 +181,7 @@ class HTTPClient:
 
     def connect_to_cm(self, cm: str) -> Coro[aiohttp.ClientWebSocketResponse]:
         headers = {"User-Agent": self.user_agent}
-        return self._session.ws_connect(  # type: ignore  # aiohttp types issue, fixed upstream
+        return self._session.ws_connect(
             f"wss://{cm}/cmsocket/", headers=headers, proxy=self.proxy, proxy_auth=self.proxy_auth
         )
 
@@ -555,7 +560,9 @@ class HTTPClient:
         for element in soup.find_all("div", class_="formRow"):
             row_title = element.find("div", class_="formRowTitle")
             if row_title and "ID" in row_title.text.strip():
-                return parse_id64(element.find("div", class_="formRowFields").text.strip(), type=Type.Clan)
+                row_fields = element.find("div", class_="formRowFields")
+                assert row_fields is not None
+                return parse_id64(row_fields.text.strip(), type=Type.Clan)
         raise RuntimeError("Could not find ID should be unreachable")
 
     async def edit_clan(
@@ -616,7 +623,7 @@ class HTTPClient:
         return self.post(URL.COMMUNITY / "my/ajaxclearaliashistory", data=payload)
 
     def get_price(self, app_id: AppID, item_name: str, currency: Currency | None) -> Coro[PriceOverviewDict]:
-        params = {
+        params: dict[str, Any] = {
             "appid": app_id,
             "market_hash_name": item_name,
         }
@@ -652,9 +659,9 @@ class HTTPClient:
         return {
             ID64(
                 int(
-                    CLAN_ID64_FROM_URL_REGEX.search(clan_element["href"])["steamid"],
+                    CLAN_ID64_FROM_URL_REGEX.search(cast(str, clan_element["href"]))["steamid"],  # ty: ignore[not-subscriptable]
                 )
-            ): parse_id64(invitee_element["data-miniprofile"])
+            ): parse_id64(cast(str, invitee_element["data-miniprofile"]))
             for (clan_element, invitee_element) in zip(
                 (element for element in elements if "steamLink" in element["class"]),
                 (element for element in elements if "data-miniprofile" in element.attrs),
@@ -677,10 +684,9 @@ class HTTPClient:
         )
         soup = BeautifulSoup(xml, HTML_PARSER)
         return [
-            int(url.rpartition("/")[2])
+            int(cast(str, url).rpartition("/")[2])
             for event_title in soup.find_all("div", class_="eventBlockTitle")
-            for url in event_title.a.get("href")
-            if url
+            if event_title.a is not None and (url := event_title.a.get("href"))
         ]
 
     def _edit_clan_event(
@@ -892,7 +898,7 @@ class HTTPClient:
         return self.get(URL.STORE / "api/dlcforapp", params=params)
 
     async def get_app_asset_prices(self, app_id: AppID, currency: Currency | None = None) -> app.AssetPrices:
-        params = {
+        params: dict[str, Any] = {
             "appid": app_id,
         }
         if currency is not None:
@@ -905,9 +911,7 @@ class HTTPClient:
         )
         return data["result"]
 
-    def get_app_suggestions(
-        self, term: str, language: Language | None = None
-    ) -> Coro[list[dict[{"name": str, "id": str, "type": str}]]]:  # noqa: UP037, F821
+    def get_app_suggestions(self, term: str, language: Language | None = None) -> Coro[list[app.AppSuggestion]]:
         params = {
             "term": term,
             "f": "json",
@@ -975,14 +979,17 @@ class HTTPClient:
 
         return [
             {
-                "id": int(leaderboard.lbid.text),
-                "name": leaderboard.find("name").text,
-                "display_name": str(leaderboard.display_name.text),
-                "entry_count": int(leaderboard.entries.text),
-                "sort_method": int(leaderboard.sortmethod.text),
-                "display_type": int(leaderboard.displaytype.text),
+                "id": int(leaderboard["lbid"]),
+                "name": leaderboard["name"],
+                "display_name": leaderboard["display_name"],
+                "entry_count": int(leaderboard["entries"]),
+                "sort_method": int(leaderboard["sortmethod"]),
+                "display_type": int(leaderboard["displaytype"]),
             }
-            for leaderboard in soup.response.find_all("leaderboard")
+            for leaderboard in (
+                {child.name: child.text for child in element.find_all(recursive=False)}
+                for element in soup.response.find_all("leaderboard")
+            )
         ]
 
     async def verify_app_ticket(

@@ -306,10 +306,10 @@ class Client:
         """
 
         if not inspect.iscoroutinefunction(coro):
-            raise TypeError(f"Registered events must be coroutine functions, {coro.__name__} is {type(coro).__name__}")
+            raise TypeError(f"Registered events must be coroutine functions, {coro.__name__} is {type(coro).__name__}")  # ty: ignore[missing-attribute]
 
-        setattr(self, coro.__name__, coro)
-        log.debug("%s has been registered as an event", coro.__name__)
+        setattr(self, coro.__name__, coro)  # ty: ignore[missing-attribute]
+        log.debug("%s has been registered as an event", coro.__name__)  # ty: ignore[missing-attribute]
         return coro
 
     async def _run_event(self, coro: CoroFunc, event_name: str, *args: Any, **kwargs: Any) -> None:
@@ -391,7 +391,6 @@ class Client:
                     raise
 
     @overload
-    @final
     def run(
         self,
         username: str,
@@ -403,7 +402,6 @@ class Client:
     ) -> object: ...
 
     @overload
-    @final
     def run(
         self,
         *,
@@ -504,14 +502,11 @@ class Client:
 
                 try:
                     async with timeout(60):
-                        self.ws = cast(
-                            SteamWebSocket,
-                            await login_func(
-                                self,
-                                *args,
-                                **kwargs,
-                                cm_list=cm_list,  # type: ignore
-                            ),
+                        self.ws = await login_func(
+                            self,
+                            *args,
+                            **kwargs,
+                            cm_list=cm_list,  # type: ignore
                         )
                 except NoCMsFound:
                     state.login_complete.clear()
@@ -770,7 +765,7 @@ class Client:
             avatar=avatar,
         )
         try:
-            await ChatGroup.join(clan)  # type: ignore  # should be removed one day
+            await ChatGroup.join(clan)
         except WSException:
             log.debug("Failed to join clan chat group", exc_info=True)
         return clan
@@ -1324,20 +1319,18 @@ class Client:
 
             descriptions = data.get("descriptions", ())
             trades = [
-                TradeOffer._from_history(self._state, trade, descriptions)
+                TradeOffer._from_history(self._state, trade, descriptions)  # ty: ignore[invalid-argument-type]
                 for trade in data.get("trades", ())
                 if after_timestamp < trade["time_init"] < before_timestamp
             ]
             previous_created_at = trades[-1].created_at
             assert previous_created_at is not None
-            previous_time = previous_created_at.timestamp()
+            previous_time = int(previous_created_at.timestamp())
             for trade, partner in zip(trades, await self._state._maybe_users(trade.user.id64 for trade in trades)):
                 trade.user = partner
                 for item in trade.receiving:
                     item.owner = partner
-            return cast(
-                "list[TradeOffer[MovedItem[User], MovedItem[ClientUser], User]]", trades
-            )  # this should be safe at this point
+            return trades
 
         for trade in await get_trades():
             if limit is not None and yielded >= limit:

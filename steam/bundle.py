@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any, Generic
+from typing import TYPE_CHECKING, Any, Generic, cast
 
 from typing_extensions import TypeVar
 
@@ -33,7 +33,7 @@ class Bundle(Generic[NameT]):
 
     __slots__ = ("id", "name")
 
-    def __init__(self, *, id: Intable, name: NameT = None) -> None:
+    def __init__(self, *, id: Intable, name: NameT = cast(NameT, None)) -> None:
         self.id = BundleID(int(id))
         """The bundle's ID."""
         self.name = name
@@ -102,8 +102,10 @@ class FetchedBundle(PartialBundle[str]):
 
     def __init__(self, state: ConnectionState, data: bundle.Bundle) -> None:
         super().__init__(state, id=data["bundleid"], name=data["name"])
-        self._apps = [PartialApp(state, id=app_id) for app_id in data["appids"]]
-        self._packages = [PartialPackage(state, id=package_id) for package_id in data["packageids"]]
+        self._apps: list[PartialApp[None]] = [PartialApp(state, id=app_id) for app_id in data["appids"]]
+        self._packages: list[PartialPackage[None]] = [
+            PartialPackage(state, id=package_id) for package_id in data["packageids"]
+        ]
 
         self._on_windows = data["available_windows"]
         self._on_mac_os = data["available_mac"]

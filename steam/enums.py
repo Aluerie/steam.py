@@ -121,7 +121,7 @@ class EnumType(_EnumMeta if TYPE_CHECKING else type):
                 dict.fromkeys([base.__class__ for base in bases if base.__class__ is not type] + [EnumType, type])
             ),  # reorder the bases so EnumType and type are last to avoid conflicts
             {"_value_map_": value_map, "_member_map_": member_map},
-        )  # type: ignore
+        )
 
         members = {name: value for name, value in namespace.items() if not _is_descriptor(value) and name[0] != "_"}
 
@@ -181,7 +181,7 @@ class EnumType(_EnumMeta if TYPE_CHECKING else type):
 class Enum(_Enum if TYPE_CHECKING else object, metaclass=EnumType):
     """A general enumeration, emulates `enum.Enum`."""
 
-    _member_map_: Mapping[str, Self]  # type: ignore  # yes this is unsafe
+    _member_map_: Mapping[str, Self]
     _value_map_: Mapping[Any, Self]
 
     def __new__(cls, value: Any) -> Self:
@@ -244,7 +244,7 @@ class Flags(IntEnum):
         if value == 0:
             # causes flags to be iter(cls) does |= on every value (which is not 0) it always returns UnknownValue
             return super().try_value(value)
-        flags: Generator[Self, None, None] = (enum for enum in cls if enum.value & value)  # type: ignore
+        flags: Generator[Self, None, None] = (enum for enum in cls if enum.value & value)
         returning_flag = next(flags, None)
         if returning_flag is not None:
             for flag in flags:
@@ -257,7 +257,7 @@ class Flags(IntEnum):
         cls = self.__class__
         value = self.value | int(other)
         try:
-            return cls._value_map_[value]
+            return cls._value_map_[value]  # ty: ignore[invalid-explicit-return]
         except KeyError:
             return cls._new_member(name=f"{self.name} | {getattr(other, 'name', other)}", value=value)
 
@@ -265,7 +265,7 @@ class Flags(IntEnum):
         cls = self.__class__
         value = self.value & int(other)
         try:
-            return cls._value_map_[value]
+            return cls._value_map_[value]  # ty: ignore[invalid-explicit-return]
         except KeyError:
             return cls._new_member(name=f"{self.name} & {getattr(other, 'name', other)}", value=value)
 
@@ -314,7 +314,7 @@ class Intents(Flags):
         --------
         :attr:`Safe` as a safe alternative to this function which is less likely to get you banned.
         """
-        return reduce(cls.__or__, cls._value_map_.values())
+        return reduce(cls.__or__, cls._value_map_.values())  # ty: ignore[invalid-argument-type]
 
     @classproperty
     def Safe(cls: type[Self]) -> Self:  # type: ignore
@@ -632,7 +632,7 @@ class Language(IntEnum):
     # SteamChinaSimplifiedChinese = 29  # not including until this appears on Steamworks
 
     @classproperty
-    def NATIVE_NAME_MAP(cls: type[Language]) -> Mapping[Language, str]:  # type: ignore
+    def NATIVE_NAME_MAP(cls: type[Language]) -> Mapping[Language, str]:
         """A mapping of every language's native name."""
         return {
             cls.Arabic:               "العربية",
@@ -667,7 +667,7 @@ class Language(IntEnum):
         }
 
     @classproperty
-    def API_LANGUAGE_MAP(cls: type[Language]) -> Mapping[Language, str]:  # type: ignore
+    def API_LANGUAGE_MAP(cls: type[Language]) -> Mapping[Language, str]:
         """A mapping of every language's name from the Steamworks API."""
         return {
             cls.Arabic:               "arabic",
@@ -702,7 +702,7 @@ class Language(IntEnum):
         }
 
     @classproperty
-    def WEB_API_MAP(cls: type[Language]) -> Mapping[Language, str]:  # type: ignore
+    def WEB_API_MAP(cls: type[Language]) -> Mapping[Language, str]:
         """A mapping of every language's name from the Web API."""
         return {
             cls.Arabic:               "ar",
@@ -874,7 +874,7 @@ class Currency(IntEnum):
     @classmethod
     def try_name(cls, name: str, /) -> Self:
         try:
-            return cls._member_map_[name]
+            return cls._member_map_[name]  # ty: ignore[invalid-explicit-return]
         except (KeyError, TypeError):
             return cls._new_member(name=name, value=hash(name))
 
@@ -2141,7 +2141,7 @@ class UserNewsType(IntEnum):
         return cls._new_member(name=f"{self.name} & {getattr(other, 'name', other)}", value=has_associated_flag(-1, value))
 
     @classproperty
-    def App(cls: type[Self]) -> UserNewsType:  # type: ignore
+    def App(cls: type[Self]) -> UserNewsType:
         """Mimics the Steam Client's feed when an app is selected."""
         return (
             cls.AchievementUnlocked
@@ -2155,12 +2155,12 @@ class UserNewsType(IntEnum):
         )
 
     @classproperty
-    def Friend(cls: type[Self]) -> UserNewsType:  # type: ignore
+    def Friend(cls: type[Self]) -> UserNewsType:
         """Mimics the Steam Client's feed when in the friend activity tab."""
         return cls.FriendAdded | cls.App
 
     @classproperty
-    def All(cls: type[Self]) -> UserNewsType:  # type: ignore
+    def All(cls: type[Self]) -> UserNewsType:
         """Returns a member with every flag set."""
         return reduce(cls.__or__, (member for member in cls if member.flag != 0))
 

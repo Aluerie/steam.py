@@ -65,6 +65,7 @@ dev = [
     "pytest-asyncio>=0.21,<0.24",
     "pre-commit>=3.1,<4",
     "ruff==0.17.6",
+    "ty==1.0.0",
     "hypothesis>=6.82.0,<7",
     "types-docutils>=0.20.0.1,<0.21",
     "hatchling>=1.27",  # for type checking hatch_build.py
@@ -116,38 +117,20 @@ show_error_codes = true
 warn_no_return = false
 pretty = true
 
-[tool.pyright]
-typeCheckingMode = "basic"
-useLibraryCodeForTypes = true
-reportSelfClsParameterName = "none"
-reportUntypedFunctionDecorator = "error"
-reportUntypedClassDecorator = "error"
-reportUntypedNamedTuple = "error"
-reportImplicitStringConcatenation = "error"
-reportOverlappingOverload = "error"
-reportMissingTypeArgument = "error"
-strictListInference = true
-strictDictionaryInference = true
-strictSetInference = true
-strictParameterNoneValue = true
-reportMissingImports = "error"
-reportUnusedImport = "error"
-reportFunctionMemberAccess = "warning"
-reportDuplicateImport = "error"
-reportUnnecessaryTypeIgnoreComment = "warning"
-reportUnknownParameterType = "error"
-reportUnknownReturnType = "error"
-# reportUnknownArgumentType = "error"
-reportUnknownMemberType = "error"
-reportUnnecessaryComparison = true
-reportUnnecessaryContains = true
-reportIncompatibleMethodOverride = true
-reportIncompatibleVariableOverride = true
-reportShadowedImports = "none"
-reportPrivateImportUsage = false
-deprecateTypingAliases = true
-enableExperimentalFeatures = true
-ignore = ["docs"]
+[tool.ty.src]
+exclude = ["docs"]
+
+[tool.ty.analysis]
+# zstd is only needed before 3.14, orvdf is optional and the rest is from the docs group, which isn't always installed
+allowed-unresolved-imports = ["zstd", "orvdf", "click", "sphinx.**"]
+
+[tool.ty.rules]
+# subclasses narrow inherited attributes all over the library (_state, clan, group, ...) and nothing writes to them
+# through the base class. needs PEP 767 (read-only attributes) to be expressed properly
+incompatible-mutable-override = "ignore"
+
+[tool.ty.terminal]
+error-on-warning = true
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

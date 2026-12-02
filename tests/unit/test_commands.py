@@ -39,7 +39,7 @@ async def test_commands():
             async def not_valid(self) -> None: ...
 
         with pytest.raises(TypeError):
-            await bot.add_cog(MyCog2())  # type: ignore
+            await bot.add_cog(MyCog2())
 
 
 def test_annotations() -> None:
@@ -54,8 +54,12 @@ def test_annotations() -> None:
     assert get_an_user.clean_params.popitem()[1].annotation == UserTypes
 
 
+param_type_: Any  # set by test_greedy
+
+
 class CustomConverter(commands.Converter[tuple[Any, ...]]):
-    async def convert(self, ctx: commands.Context, argument: str) -> tuple[Any, ...]: ...
+    async def convert(self, ctx: commands.Context, argument: str) -> tuple[Any, ...]:
+        raise NotImplementedError
 
 
 @pytest.mark.parametrize(
@@ -382,4 +386,4 @@ def teardown_module(_) -> None:
     for error in FAILS:
         traceback.print_exception(error)
     if FAILS:
-        pytest.fail("failed to finish tests")
+        pytest.fail("failed to finish tests")  # ty: ignore[invalid-argument-type]
