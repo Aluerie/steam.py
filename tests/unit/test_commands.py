@@ -228,6 +228,37 @@ async def test_variadic_commands(input: str, expected_exception: type[commands.C
 
 
 @pytest.mark.asyncio
+async def test_optional_falls_back_to_default() -> None:
+    received = []
+
+    async with TheTestBot() as bot:
+
+        @bot.command
+        async def test_optional(_, number: int | None = 1234) -> None:
+            received.append(number)
+
+        await bot.process_commands("5678")
+        await bot.process_commands("string")
+
+    assert received == [5678, 1234]
+
+
+@pytest.mark.asyncio
+async def test_default_author() -> None:
+    received = []
+
+    async with TheTestBot() as bot:
+
+        @bot.command
+        async def test_default(_, user: steam.User = commands.DefaultAuthor) -> None:  # type: ignore
+            received.append(user)
+
+        await bot.process_commands()
+
+    assert received == [bot.MESSAGE.author]
+
+
+@pytest.mark.asyncio
 async def test_positional_only_commands():
     async with TheTestBot() as bot:
 

@@ -543,7 +543,7 @@ class Command(Generic[CogT, P, R]):
 
             if origin in (Union, UnionType) and args[-1] is type(None):  # typing.Optional
                 try:
-                    return self._get_default(ctx, param)  # get the default if possible
+                    return await self._get_default(ctx, param)  # get the default if possible
                 except MissingRequiredArgument:
                     return None  # fall back to None
             if origin is Literal:
@@ -564,7 +564,7 @@ class Command(Generic[CogT, P, R]):
         default = param.default
         if default is param.empty:
             raise MissingRequiredArgument(param)
-        if isinstance(default, type) and issubclass(default, converters.ConverterBase):
+        if isinstance(default, type) and issubclass(default, converters.Default):
             default = default()
         if isinstance(default, converters.Default):
             try:
