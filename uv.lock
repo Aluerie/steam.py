@@ -2293,6 +2293,18 @@ wheels = [
 ]
 
 [[package]]
+name = "sphinx-iconify"
+version = "0.3.0"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "sphinx" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/68/4e/498964c2a6025e489b255015d3b5644aa93eb1dd1035324de18179af8abc/sphinx_iconify-0.3.0.tar.gz", hash = "sha256:7824ca694472d6babbe811e72cdcaf52b6e0ff4240e8cfda721f84f867605611", size = 3701, upload-time = "2025-12-18T05:19:03.683Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/57/6f/7dd3097d8ce08109cff3e63a771ca1ad795d8d63d8015eaa6fbd13f784fa/sphinx_iconify-0.3.0-py3-none-any.whl", hash = "sha256:b38ca4a66767c317bea31850a6f540ef79db4394eb4792961918c2d44b4a2c3a", size = 4068, upload-time = "2025-12-18T05:19:01.892Z" },
+]
+
+[[package]]
 name = "sphinxcontrib-applehelp"
 version = "2.0.0"
 source = { registry = "https://pypi.org/simple" }
@@ -2376,6 +2388,7 @@ docs = [
     { name = "shibuya", marker = "python_full_version >= '3.13'" },
     { name = "sphinx", marker = "python_full_version >= '3.13'" },
     { name = "sphinx-copybutton", marker = "python_full_version >= '3.13'" },
+    { name = "sphinx-iconify", marker = "python_full_version >= '3.13'" },
 ]
 examples = [
     { name = "babel" },
@@ -2417,6 +2430,7 @@ docs = [
     { name = "shibuya", marker = "python_full_version >= '3.13'", specifier = ">=2026.7.12" },
     { name = "sphinx", marker = "python_full_version >= '3.13'", specifier = ">=9.2,<10" },
     { name = "sphinx-copybutton", marker = "python_full_version >= '3.13'", specifier = ">=0.5.2,<0.6" },
+    { name = "sphinx-iconify", marker = "python_full_version >= '3.13'", specifier = ">=0.3,<0.4" },
 ]
 examples = [
     { name = "babel", specifier = ">=2,<3" },

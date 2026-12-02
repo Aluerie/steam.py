@@ -6,7 +6,9 @@ A quick start guide for steam.py
 
 ## 📦 Installation
 
-This fork isn't on PyPI (`steamio` there is the original library), so install it from GitHub. With [uv](https://docs.astral.sh/uv), run this in your project (`uv init` makes a new one):
+This fork isn't on {iconify}`devicon:pypi` PyPI (`steamio` there is the original library), so install it from
+{iconify}`fa-brands:github` [GitHub](https://github.com/Aluerie/steam.py). With {iconify}`material-icon-theme:uv`
+[uv](https://docs.astral.sh/uv), run this in your project (`uv init` makes a new one):
 
 ```sh
 uv add "steamio @ git+https://github.com/Aluerie/steam.py@main"
@@ -74,7 +76,7 @@ Lets walk through what this does:
    {class}`steam.Message.author` as steam.py fires an event for every message sent. After this we can check the
    {class}`steam.Message.content` to see if the message startswith the correct phrase of "\$hello" to send back our
    reply of "Hello!".
-5. Finally, we instantiate `MyClient` and use {meth}`steam.Client.run` it with our steam username and password.
+5. Finally, we instantiate `MyClient` and use {meth}`steam.Client.run` it with our {iconify}`bi:steam` Steam username and password.
 
 After saving this as `example_bot.py` not called `steam.py` as it will interfere with the library we can run the bot
 and watch it come online using:

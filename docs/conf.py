@@ -31,6 +31,7 @@ extensions = [
     "sphinx.ext.intersphinx",
     "sphinx.ext.napoleon",
     "sphinx_copybutton",
+    "sphinx_iconify",
     "myst_parser",
     # local ones from docs/extensions
     "attributetable",
