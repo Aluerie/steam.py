@@ -61,12 +61,6 @@
   user-select: none;
 }
 
-/* Shown below the previous/next links instead of in the right sidebar */
-.sy-main .edit-this-page {
-  border-top: none;
-  text-align: center;
-}
-
 /* Same size and spacing as the emojis next to them, also reserves the space until the icons are loaded */
 .globaltoc iconify-icon,
 .sy-head-links iconify-icon {

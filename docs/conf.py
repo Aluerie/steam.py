@@ -81,8 +81,7 @@ html_theme = "shibuya"
 html_title = project
 html_favicon = "images/favicon.ico"
 html_static_path = ["_static"]
-templates_path = ["_templates"]
-# the theme's default without edit-this-page.html, which _templates/partials/page-bottom.html shows instead
+# the theme's default without edit-this-page.html
 html_sidebars = {
     "**": [
         "sidebars/localtoc.html",
@@ -127,7 +126,6 @@ html_context = {
     "source_repo": "steam.py",
     "source_version": "main",
     "source_docs_path": "/docs/",
-    "source_edit_template": f"{REPOSITORY}/edit/main/docs/{{}}",
 }
 
 
