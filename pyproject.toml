@@ -28,7 +28,7 @@ classifiers = [
 dependencies = [
     "aiohttp>=3.8,<4",
     "beautifulsoup4>=4.10,<5",
-    "cryptography>=41,<43",
+    "cryptography>=41,<52",
     "betterproto==2.0.0b6",
     "typing-extensions>=4.10.0,<5",
     "vdf>=3.4,<4",
@@ -58,13 +58,13 @@ examples = [
     "babel>=2,<3",
 ]
 dev = [
-    "pytest>=7.1,<9",
-    "pytest-asyncio>=0.21,<0.24",
-    "pre-commit>=3.1,<4",
+    "pytest>=9.2,<10",
+    "pytest-asyncio>=1.5,<2",
+    "pre-commit>=4.7,<5",
     "ruff==0.17.6",
     "ty==1.0.0",
     "hypothesis>=6.82.0,<7",
-    "types-docutils>=0.20.0.1,<0.21",
+    "types-docutils>=0.23.0.20261122,<0.24",
     "hatchling>=1.27",  # for type checking hatch_build.py
 ]
 
@@ -120,3 +120,4 @@ error-on-warning = true
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+asyncio_default_fixture_loop_scope = "function"

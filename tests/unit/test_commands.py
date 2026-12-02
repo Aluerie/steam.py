@@ -386,4 +386,4 @@ def teardown_module(_) -> None:
     for error in FAILS:
         traceback.print_exception(error)
     if FAILS:
-        pytest.fail("failed to finish tests")  # ty: ignore[invalid-argument-type]
+        pytest.fail("failed to finish tests")
