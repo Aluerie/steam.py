@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 from typing import TYPE_CHECKING, Self
 
 from typing_extensions import TypeVar
@@ -19,6 +20,8 @@ if TYPE_CHECKING:
     from .protobufs import chat, friend_messages
     from .user import ClientUser, User
 
+
+log = logging.getLogger(__name__)
 
 __all__ = (
     "UserMessage",
@@ -65,7 +68,10 @@ class UserMessage(Message[UserMessageAuthorT, "UserChannel"]):
         if add:
             self.reactions.append(reaction)
         else:
-            self.reactions.remove(reaction)
+            try:
+                self.reactions.remove(reaction)
+            except ValueError:
+                log.debug("Reaction removed for a reaction that wasn't added")
         self._state.dispatch(f"reaction_{'add' if add else 'remove'}", reaction)
 
     @classmethod

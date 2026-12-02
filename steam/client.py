@@ -467,8 +467,13 @@ class Client:
         if self.ws is not None:
             try:
                 if self._state._active_auth_tickets:
-                    self._state._active_auth_tickets.clear()
-                    await self._state.deactivate_auth_session_tickets()
+                    try:
+                        async with asyncio.timeout(5):
+                            await self._state.deactivate_auth_session_tickets(
+                                *self._state._active_auth_tickets.values()
+                            )
+                    except TimeoutError:
+                        log.warning("Steam didn't confirm that the auth tickets were deactivated")
                 # disconnect from games, not using change_presence as that'd forget them for the next login
                 await self.ws.send_proto(client_server.CMsgClientGamesPlayed(games_played=[]))
                 await self.ws.handle_close()

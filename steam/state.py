@@ -635,7 +635,10 @@ class ConnectionState:
         if msg.is_add:
             message.reactions.append(reaction)
         else:
-            message.reactions.remove(reaction)
+            try:
+                message.reactions.remove(reaction)
+            except ValueError:
+                log.debug("Got a reaction remove for a reaction that wasn't added")
 
         self.dispatch(f"reaction_{'add' if msg.is_add else 'remove'}", reaction)
 
@@ -2181,14 +2184,13 @@ class ConnectionState:
         await self.send_auth_list()
 
     async def deactivate_auth_session_tickets(self, *tickets: AuthenticationTicket) -> None:
-        assert tickets
         for ticket in tickets:
             try:
                 del self._active_auth_tickets[ticket.app.id, ticket.user.id64]
             except KeyError:
                 log.debug("Ticket %r is not active", ticket)
 
-        if ticket.user == self.user:
+        if all(ticket.user == self.user for ticket in tickets):
             return  # can't deactivate our own ticket?
         await self.send_auth_list()
 

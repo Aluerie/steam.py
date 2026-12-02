@@ -81,7 +81,7 @@ class GameMode(IntEnum):  # source: dota_shared_enums.proto
 
     @property
     def display_name(self) -> str:
-        return self.DISPLAY_NAMES[self]
+        return self.DISPLAY_NAMES.get(self, f"Unknown ({self.value})")
 
 
 class LobbyType(IntEnum):  # source: dota_gcmessages_common_lobby.proto
@@ -115,7 +115,7 @@ class LobbyType(IntEnum):  # source: dota_gcmessages_common_lobby.proto
 
     @property
     def display_name(self) -> str:
-        return self.DISPLAY_NAMES[self]
+        return self.DISPLAY_NAMES.get(self, f"Unknown ({self.value})")
 
 
 class RankTier(IntEnum):

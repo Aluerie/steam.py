@@ -290,7 +290,7 @@ class Hero(IntEnum):
 
         These should match how the hero is named in the game client.
         """
-        return self.DISPLAY_NAMES[self]
+        return self.DISPLAY_NAMES.get(self, f"Unknown ({self.value})")
 
     @property
     def id(self) -> int:

@@ -86,9 +86,11 @@ class GCState(GCState_[Backpack]):
     @parser
     def parse_client_goodbye(self, msg: sdk.ConnectionStatus | None = None) -> None:
         if msg is None or msg.status == sdk.GcConnectionStatus.NoSession:
-            self.dispatch("gc_disconnect")
+            was_ready = self._gc_ready.is_set()
             self._gc_connected.clear()
             self._gc_ready.clear()
+            if was_ready:  # the GC repeats the status for every ping while it's down
+                self.dispatch("gc_disconnect")
         if msg is not None:
             self.dispatch("gc_status_change", msg.status)
 

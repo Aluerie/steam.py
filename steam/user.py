@@ -268,7 +268,9 @@ class User(_BaseUser, Messageable["UserMessage"]):
             for message in resp.messages:
                 new_message = UserMessage._from_history(self._channel, message)
                 new_message.created_at = DateTime.from_timestamp(message.timestamp)
-                if not after < new_message.created_at < before:
+                if new_message.created_at >= before:
+                    continue
+                if new_message.created_at <= after:
                     return
                 if limit is not None and yielded >= limit:
                     return

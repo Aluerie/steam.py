@@ -228,6 +228,14 @@ class ChatMessage(Message[AuthorT, ChatT], Generic[AuthorT, MemberT, ChatT]):
         super().__init__(self, channel, proto)
         # if you want a fun time try and figure out the issues in calling these methods
         self.created_at = DateTime.from_timestamp(proto.server_timestamp)
+        # the history doesn't say who was mentioned, only the content does
+        self._mentions_ids = tuple(
+            ID32(int(id))
+            for tag in self.content.tags
+            if tag.name == "mention" and (id := tag.attributes.get("", "")).isdecimal()
+        )
+        self.mentions_all = False
+        self.mentions_here = False
         return self
 
     @property
@@ -409,11 +417,12 @@ class Chat(Channel[ChatMessageT, ClanT, GroupT], _HasChatGroupMixin):
                 *self._location, start=after_timestamp, last=last_message_timestamp, last_ordinal=last_ordinal
             )
             message = None
-            messages: list[ChatMessageT] = []
 
             for message in resp.messages:
                 new_message = message_cls._from_history(self, message)  # type: ignore  # there's no easy way to do this
-                if not after < new_message.created_at < before:
+                if new_message.created_at >= before:
+                    continue
+                if new_message.created_at <= after:
                     return
                 if limit is not None and yielded >= limit:
                     return
@@ -428,7 +437,7 @@ class Chat(Channel[ChatMessageT, ClanT, GroupT], _HasChatGroupMixin):
                     )  # ty: ignore[no-matching-overload]
                     for r in message.reactions
                 ]
-                messages.append(new_message)
+                yield new_message
                 yielded += 1
 
             if message is None:
@@ -437,13 +446,10 @@ class Chat(Channel[ChatMessageT, ClanT, GroupT], _HasChatGroupMixin):
             last_message_timestamp = message.server_timestamp
             last_ordinal = message.ordinal
 
-            for message_ in messages:
-                yield message_
-
             if not resp.more_available:
                 return
 
-    async def edit(self, *, name: str | None = None, move_below: Self | None) -> None:
+    async def edit(self, *, name: str | None = None, move_below: Self | None = None) -> None:
         """Edit the chat.
 
         Parameters
@@ -536,7 +542,7 @@ class ChatGroup(ID[ChatGroupTypeT], Generic[MemberT, ChatT, ChatGroupTypeT]):
         self.chunked = False
         self.app: PartialApp | None = None
         self._members: dict[ID32, MemberT] = {}
-        self._partial_members: dict[ID32, chat.Member] = {}  # deleted after _members is populated (if chunked)
+        self._partial_members: dict[ID32, chat.Member] = {}  # emptied after _members is populated (if chunked)
         self._channels: dict[ChatID, ChatT] = {}
         self._roles: dict[RoleID, Role] = {}
         self._officers: list[ID32] = []
@@ -578,11 +584,12 @@ class ChatGroup(ID[ChatGroupTypeT], Generic[MemberT, ChatT, ChatGroupTypeT]):
         return self
 
     async def _maybe_chunk(self):
+        # before chunking, as that empties _partial_members
+        self._officers = [id for id, member in self._partial_members.items() if member.rank == ChatMemberRank.Officer]
+        self._mods = [id for id, member in self._partial_members.items() if member.rank == ChatMemberRank.Moderator]
+
         if self._state.auto_chunk_chat_groups:
             await self.chunk()
-
-        self._officers = [id for id, member in self._partial_members.items() if member.rank is ChatMemberRank.Officer]
-        self._mods = [id for id, member in self._partial_members.items() if member.rank is ChatMemberRank.Moderator]
 
     @utils.classproperty
     def _type_args(cls: type[Self]) -> tuple[type[MemberT], type[ChatT], type[ChatGroupTypeT]]:
@@ -624,7 +631,7 @@ class ChatGroup(ID[ChatGroupTypeT], Generic[MemberT, ChatT, ChatGroupTypeT]):
     def _update_header_state(self, proto: chat.GroupHeaderState, /) -> None:
         self.name = proto.chat_name
         self._owner_id = ID32(proto.accountid_owner)
-        self.app = PartialApp(self._state, id=proto.appid)
+        self.app = PartialApp(self._state, id=proto.appid) if proto.appid else None
         self.tagline = proto.tagline
         self._avatar_sha = proto.avatar_sha
         self._default_role_id = RoleID(proto.default_role_id) or self._default_role_id
@@ -679,6 +686,12 @@ class ChatGroup(ID[ChatGroupTypeT], Generic[MemberT, ChatT, ChatGroupTypeT]):
         """
         return self._members.get(_ID64_TO_ID32(id64))
 
+    def _get_member_proto(self, id: ID32, /) -> chat.Member:
+        try:
+            return self._partial_members[id]
+        except KeyError:  # they aren't a member
+            return chat.Member(id, state=chat.EChatRoomJoinState.NONE)
+
     @abc.abstractmethod
     def _get_partial_member(self, id: ID32, /) -> PartialMember:
         raise NotImplementedError
@@ -687,7 +700,8 @@ class ChatGroup(ID[ChatGroupTypeT], Generic[MemberT, ChatT, ChatGroupTypeT]):
         if (member := self._members.get(id)) is not None:
             return member
 
-        if (user := self._state.get_user(id)) is not None:
+        # people who aren't members can still be authors, mentioned or invited
+        if id in self._partial_members and (user := self._state.get_user(id)) is not None:
             member_cls, _, _ = self._type_args
             self._members[id] = member = member_cls(self._state, self, user, self._partial_members.pop(id))
             return member
@@ -695,18 +709,7 @@ class ChatGroup(ID[ChatGroupTypeT], Generic[MemberT, ChatT, ChatGroupTypeT]):
         return self._get_partial_member(id)
 
     def _maybe_members(self, ids: Iterable[ID32], /) -> list[MemberT | PartialMember]:
-        members: list[MemberT | PartialMember] = []
-        member_cls, _, _ = self._type_args
-        for id in ids:
-            if (member := self._members.get(id)) is not None:
-                members.append(member)
-            elif (user := self._state.get_user(id)) is not None:
-                self._members[id] = member = member_cls(self._state, self, user, self._partial_members.pop(id))
-                members.append(member)
-            else:
-                members.append(self._get_partial_member(id))
-
-        return members
+        return [self._maybe_member(id) for id in ids]
 
     @property
     def owner(self) -> MemberT | PartialMember:
@@ -782,7 +785,7 @@ class ChatGroup(ID[ChatGroupTypeT], Generic[MemberT, ChatT, ChatGroupTypeT]):
     async def chunk(self) -> Sequence[MemberT]:
         """Get a list of all members in the group."""
         self.chunked = True
-        del self._partial_members
+        self._partial_members = {}
         return self.members
 
     async def search(self, name: str) -> Sequence[MemberT]:

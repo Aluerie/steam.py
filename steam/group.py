@@ -51,7 +51,7 @@ class Group(ChatGroup[GroupMember, GroupChannel, Literal[Type.Chat]]):
         return await super().chunk()
 
     def _get_partial_member(self, id: ID32, /) -> PartialMember:
-        return PartialMember(self._state, group=self, member=self._partial_members[id])
+        return PartialMember(self._state, group=self, member=self._get_member_proto(id))
 
     # TODO is this possible
     # async def join(self) -> None:

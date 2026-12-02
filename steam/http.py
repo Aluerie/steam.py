@@ -351,8 +351,8 @@ class HTTPClient:
             resp: trade.Inventory = await self.get(
                 URL.COMMUNITY / f"inventory/{user_id64}/{app_id}/{context_id}", params=params
             )
-            ret["assets"].extend(resp["assets"])
-            ret["descriptions"].extend(resp["descriptions"])
+            ret["assets"].extend(resp.get("assets", ()))  # an empty inventory has neither
+            ret["descriptions"].extend(resp.get("descriptions", ()))
             ret["last_assetid"] = resp.get("last_assetid", 0)
             ret["more_items"] = resp.get("more_items", False)
         return ret

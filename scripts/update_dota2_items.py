@@ -81,7 +81,7 @@ class Item(IntEnum):
 
         These should match how the item is named in the game client.
         """
-        return self.DISPLAY_NAMES[self]
+        return self.DISPLAY_NAMES.get(self, f"Unknown ({{self.value}})")
 
     @property
     def internal_name(self) -> str:
