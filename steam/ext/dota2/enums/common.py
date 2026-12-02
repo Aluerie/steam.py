@@ -45,6 +45,7 @@ class GameMode(IntEnum):  # source: dota_shared_enums.proto
     Turbo = 23
     Mutation = 24
     CoachesChallenge = 25
+    BotChallenge = 26
 
     @classproperty
     def DISPLAY_NAMES(cls: type[Self]) -> Mapping[GameMode, str]:
@@ -75,6 +76,7 @@ class GameMode(IntEnum):  # source: dota_shared_enums.proto
             cls.Turbo: "Turbo",
             cls.Mutation: "Mutation",
             cls.CoachesChallenge: "Coaches Challenge",
+            cls.BotChallenge: "Bot Challenge",
         }
 
     @property
