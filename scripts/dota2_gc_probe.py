@@ -33,7 +33,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from steam.ext import dota2
-from steam.ext.dota2.protobufs import client_messages as cm, watch
+from steam.ext.dota2.protobufs import client_messages as cm, shared_enums, watch
 
 if TYPE_CHECKING:
     from collections.abc import Awaitable
@@ -102,7 +102,7 @@ async def check_job_id_echo(client: dota2.Client, match_id: int | None) -> None:
     assert ws is not None
     requests: list[tuple[GCProtobufMessage, type[GCProtobufMessage]]] = [
         (cm.ProfileRequest(account_id=client.user.id), cm.ProfileResponse),
-        (cm.ClientToGCRankRequest(rank_type=cm.ERankType.RankedGlicko), cm.GCToClientRankResponse),
+        (cm.ClientToGCRankRequest(rank_type=shared_enums.ERankType.RankedGlicko), cm.GCToClientRankResponse),
         (cm.GetPlayerMatchHistory(account_id=client.user.id, matches_requested=1), cm.GetPlayerMatchHistoryResponse),
         (cm.MatchmakingStatsRequest(), cm.MatchmakingStatsResponse),
     ]

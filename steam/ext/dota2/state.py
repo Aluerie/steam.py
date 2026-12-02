@@ -16,7 +16,7 @@ from ...protobufs.msg import GCProtobufMessage
 from ...state import parser
 from .errors import GCRequestFailed, MatchNotFound, ProfileUnavailable
 from .models import PartialUser, User
-from .protobufs import client_messages, common, sdk, watch
+from .protobufs import client_messages, common, sdk, shared_enums, watch
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterable, Sequence
@@ -41,8 +41,8 @@ if TYPE_CHECKING:
 
     class PostSocialMessageKwargs(TypedDict):
         message: NotRequired[str]
-        match_id: NotRequired[int]
-        match_timestamp: NotRequired[int]
+        match_id: NotRequired[int]  # doesn't seem like we can use it
+        match_timestamp: NotRequired[int]  # doesn't seem like we can use it
 
     class TopSourceTVGamesKwargs(TypedDict):
         search_key: NotRequired[str]
@@ -234,12 +234,12 @@ class GCState(GCState_[Any]):  # TODO: implement basket-analogy for dota2
             raise MatchNotFound(response, match_id=match_id)
         return response
 
-    async def fetch_rank(self, rank_type: client_messages.ERankType) -> client_messages.GCToClientRankResponse:
+    async def fetch_rank(self, rank_type: shared_enums.ERankType) -> client_messages.GCToClientRankResponse:
         """Fetch rank."""
         response = await self._send_and_wait(
             client_messages.ClientToGCRankRequest(rank_type=rank_type), client_messages.GCToClientRankResponse
         )
-        if response.result_enum != client_messages.GCToClientRankResponseEResultCode.k_Succeeded:
+        if response.result_enum != client_messages.GCToClientRankResponseEResultCode.Succeeded:
             raise GCRequestFailed(response)
         return response
 

@@ -12,7 +12,7 @@ from ..._gc.client import ClientUser as ClientUser_
 from ...utils import MISSING, DateTime
 from .enums import GameMode, Hero, Item, LobbyType, MatchOutcome, RankTier
 from .errors import MatchNotFound
-from .protobufs.client_messages import ERankType
+from .protobufs.shared_enums import ERankType
 
 if TYPE_CHECKING:
     from ...types.id import Intable
@@ -107,7 +107,7 @@ class ProfileCard:
         self.user = state.get_partial_user(proto.account_id)
 
         self.badge_points = proto.badge_points
-        self.event_points = proto.event_points
+        self.event_level = proto.event_level
         self.event_id = proto.event_id
         self.recent_battle_cup_victory = proto.recent_battle_cup_victory
         self.rank_tier = RankTier.try_value(proto.rank_tier)
@@ -438,7 +438,7 @@ class TournamentMatch:  # should this be named LiveTournamentMatch ? Idk how fas
 class TournamentTeam:
     id: int
     name: str
-    logo: float  # TODO: can I get more info on logo than float nonsense ?
+    logo: int  # TODO: UGC id of the image, can I get a url out of it ?
 
 
 @dataclass(slots=True)
