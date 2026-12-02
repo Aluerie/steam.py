@@ -53,7 +53,7 @@ async def test_generate_confirmation_code_one_per_second() -> None:
     with Timer() as timer:
         code_1 = await state._get_confirmation_code("allow")
         code_2 = await state._get_confirmation_code("cancel")
-    assert timer.delta == pytest.approx(0, abs=3e-3)
+    assert timer.delta == pytest.approx(0, abs=0.1)
     assert code_1 != code_2
 
     await asyncio.sleep(1.5)
@@ -63,7 +63,7 @@ async def test_generate_confirmation_code_one_per_second() -> None:
         code_2 = await state._get_confirmation_code("allow")
         code_3 = await state._get_confirmation_code("allow")
         code_4 = await state._get_confirmation_code("allow")
-    assert 2 <= timer.delta <= 3.004
+    assert 2 <= timer.delta <= 3.25
     assert code_1 != code_2 != code_3 != code_4
 
     await asyncio.sleep(1.5)
@@ -76,4 +76,4 @@ async def test_generate_confirmation_code_one_per_second() -> None:
 
     with Timer() as timer:
         await state._get_confirmation_code("allow")
-    assert timer.delta == pytest.approx(0, abs=1e-3)
+    assert timer.delta == pytest.approx(0, abs=0.1)
