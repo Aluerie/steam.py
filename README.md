@@ -3,27 +3,36 @@
 A modern, easy to use, and async ready package to interact with the Steam API. Heavily inspired by
 [discord.py](https://github.com/Rapptz/discord.py).
 
-![Supports](https://img.shields.io/pypi/pyversions/steamio)
-![Version](https://img.shields.io/pypi/v/steamio?color=%2366c0f4)
-![License](https://img.shields.io/github/license/Gobot1234/steam.py)
-[![GitHub issues](https://img.shields.io/github/issues-raw/Gobot1234/steam.py)](https://github.com/Gobot1234/steam.py/issues)
-[![GitHub stars](https://img.shields.io/github/stars/Gobot1234/steam.py)](https://github.com/Gobot1234/steam.py/stargazers)
-[![Discord](https://img.shields.io/discord/678629505094647819?color=7289da&label=Discord&logo=discord)](https://discord.gg/MQ68WUS)
+![Python](https://img.shields.io/badge/python-3.11%20--%203.15-blue)
+[![License](https://img.shields.io/github/license/Aluerie/steam.py)](LICENSE)
+[![Tests](https://github.com/Aluerie/steam.py/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/Aluerie/steam.py/actions/workflows/tests.yml)
 [![Documentation Status](https://readthedocs.org/projects/steamio-fork/badge/?version=latest)](https://steamio-fork.readthedocs.io)
+
+> [!NOTE]
+> This is a fork of [Gobot1234/steam.py](https://github.com/Gobot1234/steam.py), based on its version 1.2.0. It isn't on
+> PyPI: `steamio` there is the original library.
+
+## 🍴 What this fork adds
+
+- `steam.ext.dota2`, an extension for the Dota 2 Game Coordinator: live matches, match details, match history, profile
+  cards and more. Its heroes and items are updated automatically.
+- More reliable connections: fixes for logins, reconnects after Steam maintenance and requests that got stuck
+- `ManifestPath.read_range` to read a part of a depot file without downloading all of it
+- Support for Python 3.15
 
 ## ✨ Key Features
 
 - Modern Pythonic API using `async`/`await` syntax
 - Command extension to aid with bot creation
 - Easy to use with an object-oriented design
-- Fully typed hinted for faster development
+- Fully type hinted for faster development
+- Extensions for the Dota 2, Team Fortress 2 and CS:GO Game Coordinators
 
 ## 📦 Installation
 
 **Python 3.11 or higher is required**
 
-This is a fork of [Gobot1234/steam.py](https://github.com/Gobot1234/steam.py) and isn't on PyPI (`steamio` there is the original library), so install it
-from GitHub with [uv](https://docs.astral.sh/uv):
+Install it from GitHub with [uv](https://docs.astral.sh/uv):
 
 ```sh
 uv add "steamio @ git+https://github.com/Aluerie/steam.py@main"
@@ -72,7 +81,24 @@ async def ping(ctx: commands.Context) -> None:
 bot.run("username", "password")
 ```
 
+## 🎮 Dota 2 Example
+
+```python
+from steam.ext import dota2
+
+
+class MyClient(dota2.Client):
+    async def on_gc_ready(self) -> None:
+        for match in await self.top_live_matches(limit=10):
+            print(f"Match {match.id}: {match.average_mmr} average MMR, {match.spectators} spectators")
+
+
+client = MyClient()
+client.run("username", "password")
+```
+
 ## 🔗 Links
 
 - [Documentation](https://steamio-fork.readthedocs.io)
-- [Official Discord Server](https://discord.gg/MQ68WUS)
+- [Examples](examples)
+- [Original library](https://github.com/Gobot1234/steam.py) and its [Discord server](https://discord.gg/MQ68WUS)
