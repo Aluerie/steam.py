@@ -3,6 +3,7 @@ name = "steamio"
 version = "1.3.0+fork.1"
 description = "A Python wrapper for the Steam API"
 authors = [{ name = "Gobot1234", email = "gobot1234yt@gmail.com" }]
+maintainers = [{ name = "Irene Adler 💜 (@Aluerie)" }]
 license = "MIT"
 license-files = ["LICENSE"]
 readme = "README.md"
