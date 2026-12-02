@@ -9,7 +9,7 @@ A modern, easy to use, and async ready package to interact with the Steam API. H
 [![GitHub issues](https://img.shields.io/github/issues-raw/Gobot1234/steam.py)](https://github.com/Gobot1234/steam.py/issues)
 [![GitHub stars](https://img.shields.io/github/stars/Gobot1234/steam.py)](https://github.com/Gobot1234/steam.py/stargazers)
 [![Discord](https://img.shields.io/discord/678629505094647819?color=7289da&label=Discord&logo=discord)](https://discord.gg/MQ68WUS)
-[![Documentation Status](https://readthedocs.org/projects/aluerie-steam-py/badge/?version=latest)](https://aluerie-steam-py.readthedocs.io)
+[![Documentation Status](https://readthedocs.org/projects/steamio/badge/?version=latest)](https://steamio.readthedocs.io)
 
 ## Key Features
 
@@ -85,5 +85,5 @@ bot.run("username", "password")
 
 ## Links
 
-- [Documentation](https://aluerie-steam-py.readthedocs.io)
+- [Documentation](https://steamio.readthedocs.io)
 - [Official Discord Server](https://discord.gg/MQ68WUS)

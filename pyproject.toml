@@ -35,7 +35,7 @@ dependencies = [
 ]
 
 [project.urls]
-Documentation = "https://aluerie-steam-py.readthedocs.io"
+Documentation = "https://steamio.readthedocs.io"
 Code = "https://github.com/Gobot1234/steam.py"
 "Bug Tracker" = "https://github.com/Gobot1234/steam.py/issues"
 
