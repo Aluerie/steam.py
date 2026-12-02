@@ -1,0 +1,49 @@
+name: Update Dota 2 protobufs
+
+on:
+  schedule:
+    - cron: "30 6 1 */3 *" # every 3 months
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: update-dota2-protobufs
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: astral-sh/setup-uv@v10.3.3
+        with:
+          python-version: "3.14"
+
+      - name: Regenerate protobufs from the newest Valve files
+        id: sync
+        run: |
+          {
+            echo "changes<<EOF"
+            uv run scripts/update_dota2_protobufs.py master
+            echo "EOF"
+          } >> "$GITHUB_OUTPUT"
+
+      # not merged automatically: removed or renamed fields can need changes in the code that uses them
+      - name: Open pull request
+        if: steps.sync.outputs.changes != ''
+        uses: peter-evans/create-pull-request@v8
+        with:
+          branch: auto/update-dota2-protobufs
+          delete-branch: true
+          commit-message: "✨ Update Dota 2 protobufs"
+          title: "✨ Update Dota 2 protobufs"
+          body: |
+            Automatic update from https://github.com/SteamTracking/Protobufs
+
+            Before merging, look for removed and changed fields that `steam/ext/dota2` uses.
+            Close and reopen this pull request to run the checks, GitHub doesn't start them for pull requests made by a workflow.
+
+            ${{ steps.sync.outputs.changes }}
