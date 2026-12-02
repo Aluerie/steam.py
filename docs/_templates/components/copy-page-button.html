@@ -1,0 +1,6 @@
+{#- Replaces the theme's "copy page" button, which is the only thing it can show next to the page title -#}
+{%- if page_source_suffix -%}
+<a class="edit-page" href="{{ edit_source_link(pagename + page_source_suffix) }}" title="Edit this page on GitHub" aria-label="Edit this page on GitHub">
+  <iconify-icon icon="lucide:pencil"></iconify-icon>
+</a>
+{%- endif -%}

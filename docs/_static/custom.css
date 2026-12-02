@@ -70,3 +70,42 @@
   margin: 0 0.2em;
   vertical-align: -0.125em;
 }
+
+/* The pencil to the right of the page title */
+.edit-page {
+  position: absolute;
+  top: 2.25rem;
+  right: 1.5rem;
+  display: flex;
+  padding: 0.5rem;
+  border-radius: 6px;
+  font-size: 1.125rem;
+  color: var(--sy-c-light);
+}
+
+/* the theme's content padding is wider from here on */
+@media (min-width: 1280px) {
+  .edit-page {
+    right: 3rem;
+  }
+}
+
+.edit-page + article h1 {
+  padding-right: 3rem;
+}
+
+.edit-page:hover {
+  color: var(--accent-a11);
+  background-color: var(--accent-a3);
+}
+
+.edit-page iconify-icon {
+  width: 1em;
+  height: 1em;
+}
+
+@media print {
+  .edit-page {
+    display: none;
+  }
+}

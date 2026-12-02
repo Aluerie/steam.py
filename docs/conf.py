@@ -81,7 +81,8 @@ html_theme = "shibuya"
 html_title = project
 html_favicon = "images/favicon.ico"
 html_static_path = ["_static"]
-# the theme's default without edit-this-page.html
+templates_path = ["_templates"]
+# the theme's default without edit-this-page.html, there is a pencil next to the page title instead
 html_sidebars = {
     "**": [
         "sidebars/localtoc.html",
@@ -126,6 +127,7 @@ html_context = {
     "source_repo": "steam.py",
     "source_version": "main",
     "source_docs_path": "/docs/",
+    "source_edit_template": f"{REPOSITORY}/edit/main/docs/{{}}",
 }
 
 
