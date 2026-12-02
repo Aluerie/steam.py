@@ -1,4 +1,5 @@
 import asyncio
+import os
 import random
 
 import steam
@@ -58,4 +59,4 @@ async def ping(ctx: commands.Context):
     await ctx.send(f"Pong! My latency is {bot.latency * 1000:2f}")
 
 
-bot.run("username", "password")
+bot.run(os.environ["STEAM_USERNAME"], os.environ["STEAM_PASSWORD"])

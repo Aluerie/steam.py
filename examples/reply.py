@@ -1,3 +1,5 @@
+import os
+
 import steam
 
 
@@ -20,4 +22,4 @@ class MyClient(steam.Client):
 
 
 client = MyClient()
-client.run("username", "password")
+client.run(os.environ["STEAM_USERNAME"], os.environ["STEAM_PASSWORD"])

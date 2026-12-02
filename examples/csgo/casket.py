@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import os
+
 import steam
 from steam.ext import commands, csgo
 
@@ -62,4 +64,4 @@ class MyBot(csgo.Bot):
 
 
 bot = MyBot(command_prefix="!")
-bot.run("username", "password")
+bot.run(os.environ["STEAM_USERNAME"], os.environ["STEAM_PASSWORD"])

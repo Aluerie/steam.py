@@ -1,3 +1,5 @@
+import os
+
 import steam
 from steam.ext import tf2
 
@@ -28,4 +30,4 @@ async def on_trade_update(_, trade: steam.TradeOffer) -> None:
         print(f"Crafted {refined_crafted} Refined Metal")
 
 
-bot.run("username", "password")
+bot.run(os.environ["STEAM_USERNAME"], os.environ["STEAM_PASSWORD"])

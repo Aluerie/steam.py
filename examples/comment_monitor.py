@@ -1,3 +1,5 @@
+import os
+
 import steam
 
 client = steam.Client()
@@ -33,4 +35,4 @@ async def on_comment(comment: steam.Comment):
         # finally warn them about posting urls in your comments
 
 
-client.run("username", "password")
+client.run(os.environ["STEAM_USERNAME"], os.environ["STEAM_PASSWORD"])

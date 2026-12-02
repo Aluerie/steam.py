@@ -1,3 +1,5 @@
+import os
+
 import babel.numbers  # pip install babel
 
 import steam
@@ -43,4 +45,4 @@ async def on_ready():
     await client.close()
 
 
-client.run("username", "password")
+client.run(os.environ["STEAM_USERNAME"], os.environ["STEAM_PASSWORD"])

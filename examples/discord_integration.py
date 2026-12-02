@@ -1,4 +1,5 @@
 import asyncio
+import os
 
 import discord  # pip install discord.py
 from discord.ext import commands
@@ -77,7 +78,7 @@ async def on_user_command_error(ctx: commands.Context[DiscordBot], error: comman
 
 async def main():
     async with bot:
-        await bot.start("discord_token", "username", "password")
+        await bot.start(os.environ["DISCORD_TOKEN"], os.environ["STEAM_USERNAME"], os.environ["STEAM_PASSWORD"])
 
 
 asyncio.run(main())
