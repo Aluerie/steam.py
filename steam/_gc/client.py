@@ -91,6 +91,11 @@ class Client(Client_):
             await asyncio.sleep(self._GC_HEART_BEAT)
 
     def is_gc_ready(self) -> bool:
+        """Specifies if the client is connected to the Game Coordinator.
+
+        This is ``False`` while the client is disconnected from Steam and reconnecting, until the Game Coordinator
+        welcomes it back and :meth:`on_gc_ready` is dispatched again.
+        """
         return self._state._gc_ready.is_set()
 
     @overload

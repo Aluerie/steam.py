@@ -279,7 +279,10 @@ class Client:
         return code.strip()
 
     def is_ready(self) -> bool:
-        """Specifies if the client's internal cache is ready for use."""
+        """Specifies if the client's internal cache is ready for use.
+
+        This is ``False`` while the client is disconnected from Steam and reconnecting.
+        """
         return self._ready.is_set()
 
     def is_closed(self) -> bool:
@@ -461,7 +464,12 @@ class Client:
                 pass
 
         await self.http.close()
+        self._connection_lost()
+
+    def _connection_lost(self) -> None:
+        # not ready until the next connection has logged in and Steam has sent everything again
         self._ready.clear()
+        self._state._connection_lost()
 
     def clear(self) -> None:
         """Clears the internal state of the bot. After this, the bot can be considered "re-opened", i.e.
@@ -509,13 +517,13 @@ class Client:
                             cm_list=cm_list,  # type: ignore
                         )
                 except NoCMsFound:
-                    state.login_complete.clear()
+                    self._connection_lost()
                     cm_list = None  # the old list is used up, fetch a fresh one
                     log.warning("Couldn't connect to any CM, Steam is likely down. Retrying in %ds", NO_CMS_RETRY_DELAY)
                     await asyncio.sleep(NO_CMS_RETRY_DELAY)
                     continue
                 except (*RAISED_EXCEPTIONS, BaseExceptionGroup) as exc:
-                    state.login_complete.clear()
+                    self._connection_lost()
                     if (fatal := _unrecoverable_error(exc)) is not None:
                         if isinstance(fatal, InvalidCredentials) and reuses_refresh_token:
                             log.warning("Steam rejected the refresh token from the last connection, using the password")
@@ -546,7 +554,7 @@ class Client:
 
                     return
                 except (*RAISED_EXCEPTIONS, BaseExceptionGroup) as exc:
-                    state.login_complete.clear()
+                    self._connection_lost()
                     if (fatal := _unrecoverable_error(exc)) is not None:
                         raise fatal from None
                     self.dispatch("disconnect")

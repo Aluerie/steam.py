@@ -216,6 +216,8 @@ RAISED_EXCEPTIONS: Final = (
     asyncio.TimeoutError,
     HTTPException,
 )
+# how long after logging in to wait for Steam to send everything ``on_ready`` needs before dispatching it anyway
+READY_TIMEOUT: Final = 60
 # logon results that won't change by retrying, i.e. a wrong password or a revoked refresh token
 LOGIN_REJECTED_RESULTS: Final = frozenset(
     {
@@ -433,20 +435,33 @@ class SteamWebSocket:
 
     def dispatch_ready(self):
         state = self._state
+        # Steam sends all of these after every logon, the state clears them whenever the connection is lost
+        events = {
+            "emoticons": state.handled_emoticons,
+            "licenses": state.handled_licenses,
+            "wallet": state.handled_wallet,
+        }
+        if state.intents & Intents.ChatGroups > 0:
+            events["chat groups"] = state.handled_chat_groups
+            events["friends"] = state.handled_friends
 
         async def inner():
-            if state.intents & Intents.ChatGroups > 0:
-                await state.handled_chat_groups.wait()  # ensure group cache is ready
-            if state.intents & Intents.ChatGroups > 0:
-                # due to a steam limitation we can't get these reliably on reconnect?  TODO check?
-                await state.handled_friends.wait()  # ensure friend cache is ready
-            await state.handled_emoticons.wait()  # ensure emoticon cache is ready
-            await state.handled_licenses.wait()  # ensure licenses are ready
-            await state.handled_wallet.wait()  # ensure wallet is ready
+            await state.login_complete.wait()
+            try:
+                async with asyncio.timeout(READY_TIMEOUT):
+                    for event in events.values():
+                        await event.wait()
+            except TimeoutError:
+                missing = ", ".join(name for name, event in events.items() if not event.is_set())
+                log.warning(
+                    "Steam didn't send the %s within %ds of logging in, dispatching ready", missing, READY_TIMEOUT
+                )
 
             await state.client._handle_ready()
 
-        self.tg.create_task(inner())
+        if state._ready_task is not None:
+            state._ready_task.cancel()
+        state._ready_task = self.tg.create_task(inner(), name="steam.py: dispatch ready")
 
     @classmethod
     async def from_client(

@@ -83,6 +83,19 @@ class GCState(ConnectionState, Generic[Inv]):
         super().__init__(client, **kwargs)
         self._original_client_user_msg: friends.CMsgClientPersonaStateFriend | None = None
 
+    def _connection_lost(self) -> None:
+        """Forget what the last connection to Steam had sent, the Game Coordinator session included.
+
+        The GC session can't outlive the connection to Steam, so ``on_gc_ready`` is dispatched again once the GC
+        welcomes the client back.
+        """
+        super()._connection_lost()
+        was_connected = self._gc_connected.is_set() or self._gc_ready.is_set()
+        self._gc_connected.clear()
+        self._gc_ready.clear()
+        if was_connected and not self.client.is_closed():  # closing on purpose isn't a disconnect
+            self.dispatch("gc_disconnect")
+
     def __init_subclass__(cls) -> None:
         cls.gc_parsers = {}
         for _, func in inspect.getmembers(cls, lambda x: inspect.isfunction(x) and hasattr(x, "__parser__")):

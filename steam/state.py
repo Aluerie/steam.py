@@ -212,6 +212,7 @@ class ConnectionState:
         self._flags: PersonaStateFlag = kwargs.get("flags", PersonaStateFlag.NONE)
         self._force_kick: bool = kwargs.get("force_kick", False)
         self.auto_chunk_chat_groups: bool = kwargs.get("auto_chunk_chat_groups", False)
+        self._ready_task: asyncio.Task[None] | None = None
 
         self.clear()
 
@@ -258,10 +259,20 @@ class ConnectionState:
         self._auth_seq_me = 0
         self._auth_seq_them = 0
 
+        self._connection_lost()
+
+    def _connection_lost(self) -> None:
+        """Forget what the last connection to Steam had sent.
+
+        Steam sends all of it again after every logon, and ``on_ready`` waits for it.
+        """
+        if self._ready_task is not None:
+            self._ready_task.cancel()  # its connection is gone, the next one dispatches ready itself
+            self._ready_task = None
+        self.login_complete.clear()
         self.handled_friends.clear()
         self.handled_emoticons.clear()
         self.handled_chat_groups.clear()
-        self.login_complete.clear()
         self.handled_licenses.clear()
         self.handled_wallet.clear()
 
