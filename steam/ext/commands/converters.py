@@ -108,7 +108,7 @@ def converter(func: Callable[[str], T], /) -> BasicConverter[T]:
         The class that the converter can be type-hinted to to.
     """
 
-    annotations = get_annotations(func)
+    annotations = get_annotations(func, eval_str=True)
     converter_for = annotations["return"]
     func = cast(BasicConverter[T], func)
     func.converter_for = converter_for
@@ -254,9 +254,7 @@ class PartialUserConverter(Converter[PartialUser]):
                 and (
                     (
                         mention := utils.find(
-                            lambda tag: (
-                                tag.name == "mention" and tag.inner == argument and tag.position[0] >= ctx.lex.position
-                            ),
+                            lambda tag: tag.name == "mention" and tag.inner == argument,
                             ctx.message.content.tags,
                         )
                     )

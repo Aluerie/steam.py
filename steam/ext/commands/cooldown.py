@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-import asyncio
 import time
+from collections import deque
 from typing import TYPE_CHECKING, Self, cast
 
 from ...chat import PartialMember
@@ -11,6 +11,8 @@ from ...enums import IntEnum
 from .errors import CommandOnCooldown
 
 if TYPE_CHECKING:
+    from collections.abc import Sequence
+
     from .context import Context
 
 __all__ = (
@@ -93,15 +95,18 @@ class Cooldown:
 
     def reset(self) -> None:
         """Reset the command's cooldown."""
-        self._queue: dict[float, BucketTypeType] = {}
+        self._calls: dict[BucketTypeType, deque[float]] = {}
 
-    def _calls(self, bucket: BucketTypeType) -> list[tuple[float, BucketTypeType]]:
-        return [(t, b) for t, b in self._queue.items() if b == bucket]
-
-    async def expire_cache(self, bucket: BucketTypeType, now: float) -> None:
-        self._queue[now] = bucket
-        await asyncio.sleep(self._per)
-        self._queue.pop(now, None)
+    def _recent_calls(self, bucket: BucketTypeType, now: float) -> Sequence[float]:
+        """The times of the calls that still count towards the cooldown, oldest first."""
+        calls = self._calls.get(bucket)
+        if calls is None:
+            return ()
+        while calls and calls[0] + self._per <= now:
+            calls.popleft()
+        if not calls:
+            del self._calls[bucket]
+        return calls
 
     def get_retry_after(self, bucket: BucketTypeType, now: float) -> float:
         """Get the retry after for a command.
@@ -113,13 +118,10 @@ class Cooldown:
         now
             The UNIX timestamp to find times after.
         """
-        calls = self._calls(bucket)
-        if not calls:
+        calls = self._recent_calls(bucket, now)
+        if len(calls) < self._rate:
             return 0.0
-        last_call = calls[0][0]
-        if last_call + self._per >= now and len(calls) >= self._rate:
-            return last_call + self._per - now
-        return 0.0
+        return calls[-self._rate] + self._per - now
 
     def __call__(self, ctx: Context) -> None:
         """Invoke the command's cooldown properly and raise if the command is on cooldown.
@@ -131,6 +133,8 @@ class Cooldown:
         """
         bucket = self.bucket.get_bucket(ctx)
         now = time.time()
-        ctx._state._tg.create_task(self.expire_cache(bucket, now))
+        for other in tuple(self._calls):  # forget the buckets that aren't used anymore
+            self._recent_calls(other, now)
         if retry_after := self.get_retry_after(bucket, now):
             raise CommandOnCooldown(retry_after)
+        self._calls.setdefault(bucket, deque()).append(now)  # only calls that went through count

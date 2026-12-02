@@ -11,6 +11,16 @@ test_strings = [
     ('foo bar baz\\"', ["foo", "bar", 'baz"']),
     ("foo     bar       baz     ", ["foo", "bar", "baz"]),
     ("'", ["'"]),
+    (r"\"", ['"']),  # used to never return
+    (r"foo \"", ["foo", '"']),
+    ('""', [""]),
+    ('"a"b', ["a", "b"]),
+    ('a 5" screen', ["a", '5"', "screen"]),
+    ("don’t do that", ["don’t", "do", "that"]),
+    ("“foo bar” baz", ["foo bar", "baz"]),
+    (r'"foo \"bar\"" baz', ['foo "bar"', "baz"]),
+    ('"foo" bar\\', ["foo", "bar\\"]),
+    ('"' + r"\"" * 3000 + '"', ['"' * 3000]),  # used to hit the recursion limit
 ]
 
 

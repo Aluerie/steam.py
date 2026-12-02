@@ -37,7 +37,7 @@ from typing_extensions import ParamSpec, TypedDict, TypeVar, Unpack
 
 from ...channel import UserChannel
 from ...chat import Chat
-from ...utils import cached_property, maybe_coroutine
+from ...utils import maybe_coroutine
 from . import converters
 from .context import Context
 from .cooldown import BucketType, Cooldown
@@ -257,7 +257,7 @@ class Command(Generic[CogT, P, R]):
         self.module = function.__module__
         self._callback = function
 
-    @cached_property
+    @property
     def clean_params(self) -> dict[str, inspect.Parameter]:
         """The command's parameters without ``"self"`` and ``"ctx"``."""
         params = iter(self.params.items())
@@ -412,22 +412,24 @@ class Command(Generic[CogT, P, R]):
         self, ctx: Context, param: inspect.Parameter, args: list[Any]
     ) -> None:
         is_greedy = get_origin(param.annotation) is converters.Greedy
+        argument = ctx.lex.read()
+        if argument is None:
+            args.append(() if is_greedy and param.default is param.empty else await self._get_default(ctx, param))
+            return
+
+        if not is_greedy:
+            args.append(await self._transform(ctx, param, argument))
+            return
+
         greedy_args: list[Any] = []
-        if ctx.lex.position == ctx.lex.end:
-            args.append(await self._get_default(ctx, param))
-        for argument in ctx.lex:
+        while argument is not None:
             try:
-                transformed = await self._transform(ctx, param, argument)
+                greedy_args.append(await self._transform(ctx, param, argument))
             except BadArgument:
-                if not is_greedy:
-                    raise
                 ctx.lex.undo()  # undo last read string for the next argument
-                args.append(tuple(greedy_args))
                 break
-            if not is_greedy:
-                args.append(transformed)
-                break
-            greedy_args.append(transformed)
+            argument = ctx.lex.read()
+        args.append(tuple(greedy_args))
 
     async def _parse_keyword_argument(self, ctx: Context, param: inspect.Parameter, kwargs: dict[str, Any]) -> None:
         kwargs[param.name] = await (  # kwarg only param denotes "consume rest" semantics
@@ -435,23 +437,25 @@ class Command(Generic[CogT, P, R]):
         )
 
     async def _parse_var_keyword_argument(self, ctx: Context, param: inspect.Parameter, kwargs: dict[str, Any]) -> None:
-        kv_pairs = [arg.split("=") for arg in ctx.lex]
+        kv_pairs = [arg.split("=", 1) for arg in ctx.lex]
         if not kv_pairs:
             raise MissingRequiredArgument(param)  # defaults don't work here
 
-        key_type, value_type = (
-            (str, str) if param.annotation in (param.empty, dict) else get_args(param.annotation)
-        )  # default to dict[str, str]
+        if param.annotation in (param.empty, dict):  # default to dict[str, str]
+            key_type = value_type = str
+        elif get_origin(param.annotation) is dict:
+            key_type, value_type = get_args(param.annotation)
+        else:  # **kwargs: int
+            key_type, value_type = str, param.annotation
 
         key_converter = self._get_converter(key_type)
         value_converter = self._get_converter(value_type)
         try:
             for key_arg, value_arg in kv_pairs:
-                if key_arg in kwargs:
+                key = await self._convert(ctx, key_converter, param, key_arg.strip())
+                if key in kwargs:
                     raise DuplicateKeywordArgument(key_arg)
-                kwargs[await self._convert(ctx, key_converter, param, key_arg.strip())] = await self._convert(
-                    ctx, value_converter, param, value_arg.strip()
-                )
+                kwargs[key] = await self._convert(ctx, value_converter, param, value_arg.strip())
 
         except ValueError:
             raise UnmatchedKeyValuePair("Unmatched key-value pair passed") from None
@@ -491,7 +495,10 @@ class Command(Generic[CogT, P, R]):
         converter = param.annotation
         if converter is param.empty:
             if param.default is not param.empty:
-                converter = str if param.default is None else type(param.default)
+                is_default = isinstance(param.default, converters.Default) or (
+                    isinstance(param.default, type) and issubclass(param.default, converters.Default)
+                )
+                converter = str if param.default is None or is_default else type(param.default)
             else:
                 converter = str
         return converter
@@ -523,9 +530,21 @@ class Command(Generic[CogT, P, R]):
         if isinstance(converter, converters.ConverterBase):
             try:
                 return await converter.convert(ctx, argument)
+            except BadArgument:
+                raise  # it already says what's wrong
             except Exception as exc:
                 raise BadArgument(f"{argument!r} failed to convert to {converter.__class__.__name__}") from exc
         origin = get_origin(converter)
+        if origin is Literal:
+            values = get_args(converter)
+            for value in values:
+                try:
+                    converted = await self._convert(ctx, self._get_converter(type(value)), param, argument)
+                except BadArgument:
+                    continue
+                if converted == value:
+                    return value
+            raise BadArgument(f"Expected one of {', '.join(map(repr, values))} not {argument!r}")
         if origin is not None:
             args = get_args(converter)
             for arg in args:
@@ -536,23 +555,20 @@ class Command(Generic[CogT, P, R]):
                     if origin not in (Union, UnionType):
                         raise
                 else:
-                    if origin is not Literal:
-                        return ret
-                    if arg == ret:
-                        return ret
+                    return ret
 
             if origin in (Union, UnionType) and args[-1] is type(None):  # typing.Optional
                 try:
                     return await self._get_default(ctx, param)  # get the default if possible
                 except MissingRequiredArgument:
                     return None  # fall back to None
-            if origin is Literal:
-                raise BadArgument(f"Expected one of {', '.join(args)} not {argument!r}")
 
             raise BadArgument(f"Failed to parse {argument!r} to any type")
 
         try:
             return converter(argument)
+        except BadArgument:
+            raise
         except Exception as exc:
             try:
                 name = converter.__name__  # type: ignore
@@ -569,8 +585,10 @@ class Command(Generic[CogT, P, R]):
         if isinstance(default, converters.Default):
             try:
                 return await default.default(ctx)
+            except BadArgument:
+                raise
             except Exception as exc:
-                raise BadArgument(f"{param.default.__class__.__name__} failed to return a default argument") from exc
+                raise BadArgument(f"{default.__class__.__name__} failed to return a default argument") from exc
         return default
 
 

@@ -6,6 +6,7 @@ import abc
 import sys
 import traceback
 from copy import copy
+from operator import attrgetter
 from typing import TYPE_CHECKING, final
 
 from typing_extensions import Unpack
@@ -37,6 +38,7 @@ class HelpCommand(Command[None, ..., None]):
 
     async def invoke(self, ctx: Context) -> None:
         self = copy(self)
+        self._callback = self.command_callback  # it was bound to the original, which all invocations share
         ctx.command = self
         return await Command.invoke(self, ctx)
 
@@ -76,7 +78,7 @@ class HelpCommand(Command[None, ..., None]):
         """
         bot = self.context.bot
         return {cog.qualified_name: list(cog.commands) for cog in bot.cogs.values() if cog.commands} | {
-            None: [c for c in bot.commands if c.cog is None]
+            None: [c for c in bot.commands if c.cog is None or c.cog is bot]
         }
 
     @abc.abstractmethod
@@ -166,7 +168,10 @@ class DefaultHelpCommand(HelpCommand):
 
     async def send_help(self, mapping: Mapping[str | None, Sequence[commands.Command]]) -> None:
         message = ["/pre"]
-        for cog_name, commands in mapping.items():
+        for cog_name, all_commands in mapping.items():
+            commands = [command for command in all_commands if not command.hidden]
+            if not commands:
+                continue
             (
                 message.append(f"\n{cog_name}'s commands")
                 if cog_name is not None
@@ -180,9 +185,10 @@ class DefaultHelpCommand(HelpCommand):
 
     async def send_cog_help(self, cog: commands.Cog) -> None:
         message = [f"/pre {cog.qualified_name}'s commands"]
-        for name in sorted(c.name for c in cog.commands):
-            command = cog.__commands__[name]
-            message.append(f"{name}{f': {self._get_doc(command)}' if command.help else ''}")
+        for command in sorted(cog.commands, key=attrgetter("name")):
+            if command.hidden:
+                continue
+            message.append(f"{command.name}{f': {self._get_doc(command)}' if command.help else ''}")
         await self.context.send("\n".join(message))
 
     async def send_command_help(self, command: commands.Command) -> None:
@@ -190,7 +196,7 @@ class DefaultHelpCommand(HelpCommand):
 
     async def send_group_help(self, command: commands.Group) -> None:
         msg = [f"/pre Help with {command.name}:\n\n{command.help}"]
-        if sub_commands := "\n".join(c.name for c in command.children):
+        if sub_commands := "\n".join(c.name for c in command.children if not c.hidden):
             msg.append(f"\nAnd its sub commands:\n{sub_commands}")
         await self.context.send("\n".join(msg))
 

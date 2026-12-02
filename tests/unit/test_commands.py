@@ -1,9 +1,11 @@
+import asyncio
 import contextlib
 import sys
 import traceback
 from collections.abc import AsyncGenerator
 from copy import copy
-from typing import Any, TypeAlias, TypeVar, cast
+from pathlib import Path
+from typing import Any, Literal, TypeAlias, TypeVar, cast
 
 import pytest
 
@@ -411,6 +413,311 @@ async def test_converters() -> None:
         assert steam.Media in bot.converters
         await bot.process_commands("https://not_an_image.com", None)
         assert called_image_converter
+
+
+async def invoke(bot: commands.Bot, content: str, clean_content: str | None = None) -> commands.Context:
+    """Invoke a command the way a message does and wait for it to finish."""
+    message = copy(GROUP_MESSAGE)
+    message.content = steam.utils.parse_bb_code(content)
+    message.clean_content = clean_content or content
+    ctx = await bot.get_context(message)
+    await bot.invoke(ctx)
+    await asyncio.sleep(0.01)
+    return ctx
+
+
+class RecordingBot(commands.Bot):
+    """A bot that keeps the errors of its commands."""
+
+    def __init__(self, **kwargs: Any) -> None:
+        super().__init__(**{"command_prefix": "!"} | kwargs)  # ty: ignore[invalid-argument-type]
+        self.errors: list[Exception] = []
+
+    async def on_command_error(self, ctx: commands.Context, error: Exception) -> None:
+        self.errors.append(error)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "content, expected",
+    [
+        ('two "x"', commands.MissingRequiredArgument),
+        ('two "x" "y"', ("x", "y")),
+        ('default "x"', ("x", GROUP_MESSAGE.author)),
+        ("default x y", ("x", "y")),
+        ("greedy 1 2", ((1, 2),)),
+        ("greedy", ((),)),
+        ("greedy_rest 1 2 x", ((1, 2), "x")),
+        ("greedy_rest x", ((), "x")),
+        ("literal a", ("a",)),
+        ("literal 2", (2,)),
+        ("literal c", commands.BadArgument),
+        ("typed_kwargs a=1", {"a": 1}),
+        ("typed_kwargs a=x", commands.BadArgument),
+        ("typed_kwargs a=1 a=2", commands.DuplicateKeywordArgument),
+        ("typed_kwargs a", commands.UnmatchedKeyValuePair),
+        ("kwargs url=https://a.b/?c=d", {"url": "https://a.b/?c=d"}),
+        ('rest   5" don’t', {"rest": '5" don’t'}),
+        ('two "x', commands.CommandError),
+    ],
+)
+async def test_parsing(content: str, expected: Any) -> None:
+    async with RecordingBot() as bot:
+
+        @bot.command
+        async def two(_, a, b) -> None: ...
+
+        @bot.command
+        async def default(_, a, b=commands.DefaultAuthor) -> None: ...
+
+        @bot.command
+        async def greedy(_, numbers: commands.Greedy[int]) -> None: ...
+
+        @bot.command
+        async def greedy_rest(_, numbers: commands.Greedy[int], rest: str) -> None: ...
+
+        @bot.command
+        async def literal(_, value: Literal["a", 2]) -> None: ...
+
+        @bot.command
+        async def typed_kwargs(_, **kwargs: int) -> None: ...
+
+        @bot.command(name="kwargs")
+        async def kwargs_(_, **kwargs) -> None: ...
+
+        @bot.command(name="rest")
+        async def rest_(_, *, rest) -> None: ...
+
+        ctx = await invoke(bot, f"!{content}")
+
+    if isinstance(expected, type):
+        (error,) = bot.errors
+        assert isinstance(error, expected)
+    else:
+        assert not bot.errors
+        assert (ctx.kwargs if isinstance(expected, dict) else ctx.args) == expected
+
+
+@pytest.mark.asyncio
+async def test_converter_keeps_the_error_message() -> None:
+    async with RecordingBot() as bot:
+
+        @bot.command
+        async def toggle(_, value: bool) -> None: ...
+
+        await invoke(bot, "!toggle maybe")
+
+    assert [str(error) for error in bot.errors] == ["'maybe' is not a recognised boolean option"]
+
+
+@pytest.mark.asyncio
+async def test_prefixes() -> None:
+    mention = "[mention=1]@the bot[/mention]"
+    async with RecordingBot(command_prefix=(mention, "!"), case_insensitive=True) as bot:
+
+        @bot.command
+        async def ping(_, value: int) -> None: ...
+
+        for content, clean_content in (("!ping 1", None), ("!PING 1", None), (f"{mention} ping 1", "@the bot ping 1")):
+            assert (await invoke(bot, content, clean_content)).args == (1,)
+
+        for content in ("!", '!"ping', "ping 1"):
+            assert (await invoke(bot, content)).command is None
+
+    assert not bot.errors
+
+
+@pytest.mark.asyncio
+async def test_cooldown(monkeypatch: pytest.MonkeyPatch) -> None:
+    now = 1000.0
+    monkeypatch.setattr("time.time", lambda: now)
+
+    async with RecordingBot() as bot:
+
+        @bot.command
+        @commands.cooldown(rate=2, per=100)  # ty: ignore[not-callable]
+        async def slow(_) -> None: ...
+
+        # calls at the same time still count as two, and the rejected ones don't make the cooldown any longer
+        for now, retry_after in ((1000, 0), (1000, 0), (1050, 50), (1099, 1), (1100, 0), (1100, 0), (1101, 99)):
+            bot.errors.clear()
+            await invoke(bot, "!slow")
+            assert [error.retry_after for error in bot.errors] == ([retry_after] if retry_after else [])  # type: ignore
+        assert str(bot.errors[0]) == "Command is on cooldown for 99.00 more seconds"
+
+
+@pytest.mark.asyncio
+async def test_cog() -> None:
+    calls: list[Any] = []
+
+    class MyCog(commands.Cog):
+        @commands.group
+        async def parent(self, ctx: commands.Context) -> None:
+            calls.append("parent")
+
+        @parent.command
+        async def child(self, ctx: commands.Context, number: int) -> None:
+            assert isinstance(self, MyCog)
+            calls.append(number)
+
+        @commands.command(name="renamed")
+        async def original(self, ctx: commands.Context) -> None:
+            raise RuntimeError
+
+        @commands.Cog.listener("on_thing")
+        async def named(self) -> None:
+            calls.append("named")
+
+        @commands.Cog.listener()
+        async def on_thing(self) -> None:
+            calls.append("unnamed")
+
+        async def cog_check(self, ctx: commands.Context) -> bool:
+            calls.append("cog_check")
+            return True
+
+        async def bot_check(self, ctx: commands.Context) -> bool:
+            return True
+
+        async def cog_command_error(self, ctx: commands.Context, error: Exception) -> None:
+            calls.append(type(error))
+
+    async with commands.Bot(command_prefix="!") as bot:
+        for _ in range(2):  # it can be added again after it was removed
+            cog = MyCog()
+            await bot.add_cog(cog)
+            assert bot.__commands__.keys() == {"help", "parent", "renamed"}
+            assert {command.name for command in cog.commands} == {"parent", "renamed"}
+
+            calls.clear()
+            await invoke(bot, "!parent")
+            await invoke(bot, "!parent child 3")
+            await invoke(bot, "!renamed")
+            assert calls == ["cog_check", "parent", "cog_check", 3, "cog_check", RuntimeError]
+
+            calls.clear()
+            bot.dispatch("thing")
+            await asyncio.sleep(0.01)
+            assert sorted(calls) == ["named", "unnamed"]
+
+            await bot.remove_cog(cog)
+            assert bot.__commands__.keys() == {"help"}
+            assert not bot.checks
+            assert not any(bot.__listeners__.values())
+
+
+@pytest.mark.asyncio
+async def test_commands_in_a_bot_subclass() -> None:
+    calls: list[int] = []
+
+    class MyBot(RecordingBot):
+        @commands.group
+        async def parent(self, ctx: commands.Context) -> None: ...
+
+        @parent.command
+        async def child(self, ctx: commands.Context, number: int) -> None:
+            calls.append(number)
+
+    async with MyBot() as bot:
+        assert bot.__commands__.keys() == {"help", "parent"}
+        await invoke(bot, "!parent child 3")
+
+    assert calls == [3]
+    assert not bot.errors
+
+
+@pytest.mark.asyncio
+async def test_help(monkeypatch: pytest.MonkeyPatch) -> None:
+    sent: list[str] = []
+
+    async def send(self: commands.Context, content: str) -> None:
+        sent.append(content)
+
+    monkeypatch.setattr(commands.Context, "send", send)
+
+    class MyCog(commands.Cog):
+        @commands.command(name="renamed")
+        async def original(self, ctx: commands.Context) -> None:
+            """Does something."""
+
+        @commands.command(hidden=True)
+        async def secret(self, ctx: commands.Context) -> None: ...
+
+    class MyBot(RecordingBot):
+        @commands.command
+        async def own(self, ctx: commands.Context) -> None: ...
+
+    async with MyBot() as bot:
+        bot.help_command = commands.DefaultHelpCommand()  # replaces the first one
+        await bot.add_cog(MyCog())
+        await invoke(bot, "!help")
+        await invoke(bot, "!help MyCog")
+        await invoke(bot, "!help renamed")
+        bot.help_command = None
+        assert "help" not in bot.__commands__
+
+    assert not bot.errors
+    everything, cog, command = sent
+    assert "renamed: Does something." in everything
+    assert "own" in everything
+    assert "secret" not in everything + cog
+    assert "renamed: Does something." in cog
+    assert "Does something." in command
+
+
+@pytest.mark.asyncio
+async def test_extensions(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    package = tmp_path / "steam_test_extension"
+    package.mkdir()
+    init = """
+from .cog import MyCog
+
+async def setup(bot):
+    await bot.add_cog(MyCog())
+    {}
+
+async def teardown(bot):
+    bot.torn_down = True
+"""
+    cog = """
+from steam.ext import commands
+
+class MyCog(commands.Cog):
+    version = {}
+"""
+
+    def write(version: int, after_setup: str = "") -> None:
+        (package / "__init__.py").write_text(init.format(after_setup))
+        (package / "cog.py").write_text(cog.format(version))
+
+    monkeypatch.syspath_prepend(tmp_path)
+    monkeypatch.setattr(sys, "dont_write_bytecode", True)
+    name = package.name
+
+    async with RecordingBot() as bot:
+        write(1)
+        await bot.load_extension(name)
+        assert bot.cogs["MyCog"].version == 1  # type: ignore
+
+        write(22)
+        await bot.reload_extension(name)  # the cog's own module is executed again too
+        assert bot.cogs["MyCog"].version == 22  # type: ignore
+
+        write(333, "raise RuntimeError")
+        with pytest.raises(RuntimeError):
+            await bot.reload_extension(name)
+        assert bot.cogs["MyCog"].version == 22  # type: ignore
+        assert name in sys.modules
+
+        await bot.unload_extension(name)
+        assert bot.torn_down  # type: ignore
+        assert not bot.cogs
+
+        with pytest.raises(RuntimeError):
+            await bot.load_extension(name)
+        assert not bot.cogs
+        assert not bot.extensions
+        assert not any(module.startswith(name) for module in sys.modules)
 
 
 def teardown_module(_) -> None:

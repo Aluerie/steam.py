@@ -7,6 +7,7 @@ import sys
 import traceback
 from collections.abc import Callable, Mapping
 from copy import deepcopy
+from types import MethodType
 from typing import TYPE_CHECKING, Any, ClassVar, Concatenate, Final, Generic, TypeAlias, overload
 
 from typing_extensions import TypeVar
@@ -33,11 +34,9 @@ class CogCommands:
     def __get__(self, instance: CogT, owner: type[CogT]) -> set[Command[CogT]]: ...
 
     def __get__(self, instance: Cog | None, owner: type[Cog]) -> Any:
-        commands = owner.__commands__
         if instance is None:
-            return {command for command in commands.values() if command.parent is None}
-        cog_qualified_names = {command.qualified_name for command in commands.values()}
-        return {command for command in instance.bot.commands if command.qualified_name in cog_qualified_names}
+            return set(owner.__commands__.values())
+        return {command for command in instance.bot.commands if command.cog is instance}
 
 
 class CogListeners:
@@ -49,15 +48,11 @@ class CogListeners:
 
     def __get__(self, instance: Cog | None, owner: type[Cog]) -> Any:
         if instance is None:
-            return [
-                (listener.__name__, listener)  # ty: ignore[missing-attribute]
-                for listeners in owner.__listeners__.values()
-                for listener in listeners
-            ]
+            return [(name, listener) for name, listeners in owner.__listeners__.items() for listener in listeners]
 
         return [
-            (listener.__name__, getattr(instance, listener.__name__))  # ty: ignore[missing-attribute]
-            for listeners in owner.__listeners__.values()
+            (name, MethodType(listener, instance))
+            for name, listeners in owner.__listeners__.items()
             for listener in listeners
         ]
 
@@ -125,17 +120,12 @@ class Cog(Generic[BotT]):
                     )
                 )
             if isinstance(attr, Command):
-                if isinstance(attr, Group):
-                    for name, value in cls.command_attrs.items():
-                        for child in attr.children:
-                            if name not in child.__original_kwargs__:
-                                setattr(child, name, value)
-                else:
+                if attr.parent is None:  # subcommands are class attributes too, but they come with their group
                     cls.__commands__[name] = attr
 
-                for name, value in cls.command_attrs.items():
-                    if name not in attr.__original_kwargs__:
-                        setattr(attr, name, value)
+                for attr_name, value in cls.command_attrs.items():
+                    if attr_name not in attr.__original_kwargs__:
+                        setattr(attr, attr_name, value)
 
             elif hasattr(attr, "__event_name__"):
                 try:
@@ -175,7 +165,7 @@ class Cog(Generic[BotT]):
         def decorator(coro: F) -> F:
             if not inspect.iscoroutinefunction(coro):
                 raise TypeError(f"Listeners must be coroutine functions, {coro.__name__} is {type(coro).__name__}")  # ty: ignore[missing-attribute]
-            coro.__event_name__ = coro.__name__ if callable(name) else name  # type: ignore
+            coro.__event_name__ = name if isinstance(name, str) else coro.__name__  # type: ignore
             return coro
 
         return decorator if name is None or isinstance(name, str) else decorator(name)
@@ -223,37 +213,36 @@ class Cog(Generic[BotT]):
     async def _inject(self, bot: BotT) -> None:  # type: ignore
         cls = self.__class__
         self.bot = bot
-        if cls.bot_check is not Cog.bot_check:
-            bot.add_check(check(self.bot_check))
 
-        for idx, command in enumerate(self.__commands__.values()):
-            command = deepcopy(command)
-            command.cog = self
-
-            if cls.cog_check is not Cog.cog_check:
-                command.checks.append(check(self.cog_check))
-
-            if isinstance(command, Group):
-                for child in command.children:
-                    child.cog = self
-
-            try:
+        try:
+            for template in self.__commands__.values():
+                command = deepcopy(template)
+                for cmd in (command, *(command.children if isinstance(command, Group) else ())):
+                    cmd.cog = self
+                    _ = cmd.clean_params  # raises if the callback is missing "self" or "ctx"
+                    if cls.cog_check is not Cog.cog_check:
+                        cmd.checks.append(check(self.cog_check))
                 bot.add_command(command)
-            except Exception:
-                # undo our additions
-                for to_undo in tuple(self.__commands__)[:idx]:
-                    bot.remove_command(to_undo)
-                raise
+        except Exception:
+            self._remove_commands(bot)
+            raise
+
+        if cls.bot_check is not Cog.bot_check:
+            self._bot_check = check(self.bot_check)
+            bot.add_check(self._bot_check)
 
         for name, listener in self.listeners:
             bot.add_listener(listener, name)
 
+    def _remove_commands(self, bot: Bot) -> None:
+        for command in self.commands:
+            bot.remove_command(command.name)
+
     async def _eject(self, bot: Bot) -> None:
-        for command in self.__commands__.values():
-            if isinstance(command, Group):
-                command.remove_all_commands()
-            else:
-                bot.remove_command(command.name)
+        self._remove_commands(bot)
+
+        if self.__class__.bot_check is not Cog.bot_check:
+            bot.remove_check(self._bot_check)
 
         for name, listener in self.listeners:
             bot.remove_listener(listener, name)

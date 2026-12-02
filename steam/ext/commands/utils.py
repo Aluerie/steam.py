@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections import deque
 from collections.abc import Coroutine
-from typing import TYPE_CHECKING, Any, TypeAlias, TypeVar, overload
+from typing import TYPE_CHECKING, Any, Final, TypeAlias, TypeVar, overload
 
 from .errors import MissingClosingQuotation
 
@@ -65,65 +65,60 @@ class CaseInsensitiveDict(dict[str, _VT]):
         return super().pop(k.lower(), *default)
 
 
-def _end_of_quote_finder(in_stream: str, location: int) -> int:
-    end_of_quote_index = in_stream.find('"', location)
-    if end_of_quote_index == -1:
-        raise MissingClosingQuotation(location)
-    if in_stream[end_of_quote_index - 1] == "\\":  # quote is escaped carry on searching
-        return _end_of_quote_finder(in_stream, end_of_quote_index + 1)
-    return end_of_quote_index
-
-
-def remove_quotes(string: str) -> str:
-    """
-    >>> remove_quotes('"only a quote at the start')
-    '"quoted only at the start'
-    >>> remove_quotes('"quoted all the way"')
-    'quoted all the way'
-    """
-    return string[1:-1] if (string[-1:], string[:1]) == ('"', '"') else string
+QUOTES: Final = ('"', "“", "”")
 
 
 class Shlex:
     """A simple lexical analyser.
     This should be a simpler and faster version of :class:`shlex.shlex` in posix mode.
+
+    A quote only groups words together at the start of a word, anywhere else it's a normal character. An escaped quote
+    is always a normal character.
     """
 
     __slots__ = ("in_stream", "position", "end", "_undo_pushback")
 
     def __init__(self, in_stream: str):
-        self.in_stream = in_stream.replace("‘", '"').replace("’", '"').replace("“", '"').replace("”", '"').strip()
+        self.in_stream = in_stream.strip()
         self.position = 0
         self.end = len(self.in_stream)
         self._undo_pushback: deque[int] = deque()
 
+    def _skip_whitespace(self, position: int) -> int:
+        while position < self.end and self.in_stream[position].isspace():
+            position += 1
+        return position
+
     def read(self) -> str | None:
-        if self.position >= self.end:
+        start = position = self._skip_whitespace(self.position)
+        if start >= self.end:
             return None
 
-        while True:
-            start = self.position
-            characters: list[str] = []
+        quoted = self.in_stream[start] in QUOTES
+        if quoted:
+            position += 1
 
-            for character in self.in_stream[self.position :]:
-                self.position += 1
-                if character.isspace():
-                    break
+        characters: list[str] = []
+        while position < self.end:
+            character = self.in_stream[position]
+            if character == "\\" and self.in_stream.startswith(QUOTES, position + 1):
+                characters.append(self.in_stream[position + 1])
+                position += 2
+                continue
+            if character in QUOTES if quoted else character.isspace():
+                break
+            characters.append(character)
+            position += 1
+        else:
+            if quoted:
+                raise MissingClosingQuotation(start + 1)
 
-                if character == '"':
-                    before = self.position
-                    if self.in_stream[before - 2] != "\\":  # quote is escaped carry on searching
-                        end_of_quote = _end_of_quote_finder(self.in_stream, before)
-                        self.position = end_of_quote + 2
-                        self._undo_pushback.append(start)
-                        return remove_quotes(self.in_stream[before:end_of_quote])
+        if quoted:
+            position += 1  # the closing quote
 
-                    characters.pop()
-                characters.append(character)
-
-            if ret := remove_quotes("".join(characters)):
-                self._undo_pushback.append(start)
-                return ret
+        self._undo_pushback.append(start)
+        self.position = self._skip_whitespace(position)
+        return "".join(characters)
 
     def undo(self) -> None:
         try:
@@ -138,7 +133,7 @@ class Shlex:
     def __repr__(self) -> str:
         attrs = ("in_stream", "position", "end")
         resolved = [f"{attr}={getattr(self, attr)!r}" for attr in attrs]
-        return f"<{self.__class__.__class__} {' '.join(resolved)}>"
+        return f"<{self.__class__.__name__} {' '.join(resolved)}>"
 
     def __iter__(self) -> Generator[str, None, None]:
         while (token := self.read()) is not None:

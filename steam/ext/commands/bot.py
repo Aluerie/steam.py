@@ -24,10 +24,10 @@ from ... import _const, utils
 from ...client import Client, ClientKwargs, F, log
 from ...id import Intable, parse_id64
 from ...message import Message
-from .commands import Check, CheckType, Command, CoroFunc, CoroFuncT, GroupMixin, MaybeBool, check
+from .commands import Check, CheckType, Command, CoroFunc, CoroFuncT, Group, GroupMixin, MaybeBool, check
 from .context import Context
 from .converters import CONVERTERS, Converters
-from .errors import CommandNotFound
+from .errors import CommandNotFound, MissingClosingQuotation
 from .help import DefaultHelpCommand, HelpCommand
 from .utils import Coro, Shlex
 
@@ -91,6 +91,10 @@ def when_mentioned_or(*prefixes: str) -> Callable[[Bot, Message], list[str]]:
         return list(prefixes) + when_mentioned(bot, message)
 
     return inner
+
+
+def _is_submodule(parent: str, child: str) -> bool:
+    return child == parent or child.startswith(f"{parent}.")
 
 
 class BotKwargs(ClientKwargs, total=False):
@@ -159,11 +163,13 @@ class Bot(GroupMixin, Client):
                 command = inspect.getattr_static(self, member)
             except AttributeError:
                 continue
-            if isinstance(command, Command):
+            if isinstance(command, Command) and command.parent is None:  # subcommands come with their group
                 command = copy.deepcopy(command)
-                command.cog = self
+                for cmd in (command, *(command.children if isinstance(command, Group) else ())):
+                    cmd.cog = self
                 self.add_command(command)
 
+        self._help_command: HelpCommand | None = None
         self.help_command = options.get("help_command", DefaultHelpCommand())
 
         self.checks: list[Check] = []
@@ -192,15 +198,15 @@ class Bot(GroupMixin, Client):
 
     @help_command.setter
     def help_command(self, value: HelpCommand | None) -> None:
-        if value is None:
-            self.remove_command("help")
-            self._help_command = None
-            return
-
-        if not isinstance(value, HelpCommand):
+        if value is not None and not isinstance(value, HelpCommand):
             raise TypeError("help_command should derive from commands.HelpCommand")
-        self.add_command(value)
-        self._help_command = value
+
+        if self._help_command is not None and self.get_command(self._help_command.name) is self._help_command:
+            self.remove_command(self._help_command.name)
+        self._help_command = None
+        if value is not None:
+            self.add_command(value)
+            self._help_command = value
 
     def dispatch(self, event: str, *args: Any, **kwargs: Any) -> None:
         super().dispatch(event, *args, **kwargs)
@@ -265,9 +271,26 @@ class Bot(GroupMixin, Client):
                 f"{module.__name__!r} is missing a setup function", name=module.__name__, path=module.__file__
             )
 
-        await module.setup(self)
+        try:
+            await module.setup(self)
+        except:
+            await self._remove_module(module)
+            raise
         assert module.__file__
         self.__extensions__[module.__file__] = module
+
+    async def _remove_module(self, module: ModuleType) -> None:
+        """Remove the cogs an extension has added and forget its modules, so they're executed again next time."""
+        for cog in tuple(self.cogs.values()):
+            if _is_submodule(module.__name__, cog.__module__):
+                try:
+                    await self.remove_cog(cog)
+                except Exception:
+                    log.exception("Failed to unload the cog %r", cog.qualified_name)
+
+        for name in tuple(sys.modules):
+            if _is_submodule(module.__name__, name):
+                del sys.modules[name]
 
     async def unload_extension(self, extension: str | os.PathLike[str]) -> None:
         """Unload an extension.
@@ -291,16 +314,11 @@ class Bot(GroupMixin, Client):
                 f"The extension {extension!r} is not loaded", name=spec.name, path=spec.origin
             ) from None
 
-        for cog in tuple(self.cogs.values()):
-            if cog.__module__ == module.__name__:
-                await self.remove_cog(cog)
-
-        if hasattr(module, "teardown"):
-            module.teardown(self)
-
-        del sys.modules[module.__name__]
         assert module.__file__
         del self.__extensions__[module.__file__]
+        await self._remove_module(module)
+        if hasattr(module, "teardown"):
+            await utils.maybe_coroutine(module.teardown, self)
 
     async def reload_extension(self, extension: str | os.PathLike[str]) -> None:
         """Atomically reload an extension. If any error occurs during the reload the extension will be reverted to its
@@ -325,14 +343,15 @@ class Bot(GroupMixin, Client):
                 f"The extension {extension!r} is not loaded", name=spec.name, path=spec.origin
             ) from None
 
+        modules = {name: module for name, module in sys.modules.items() if _is_submodule(previous.__name__, name)}
         try:
             await self.unload_extension(extension)
             await self.load_extension(extension)
         except:
+            sys.modules.update(modules)
             await previous.setup(self)
             assert previous.__file__
             self.__extensions__[previous.__file__] = previous
-            sys.modules[previous.__name__] = previous
             raise
 
     async def add_cog(self, cog: Cog[Self]) -> None:
@@ -354,8 +373,10 @@ class Bot(GroupMixin, Client):
         cog
             The cog to remove.
         """
-        await cog._eject(self)
-        del self.__cogs__[cog.qualified_name]
+        try:
+            await cog._eject(self)
+        finally:
+            del self.__cogs__[cog.qualified_name]
 
     def add_listener(self, func: CoroFunc, name: str | None = None) -> None:
         """Add a function from the internal listeners list.
@@ -534,15 +555,24 @@ class Bot(GroupMixin, Client):
         if prefix is None:
             return cls(bot=self, message=message, lex=lex, prefix=prefix)
 
-        lex.position = len(prefix)
-        invoked_with = lex.read()
-        command = self.__commands__.get(invoked_with)
-        for command_name in lex:
+        # the prefix can have BBCode (a mention does), which the clean content doesn't
+        lex.position = len(prefix if lex.in_stream.startswith(prefix) else utils.BB_CODE_RE.sub(r"\g<inner>", prefix))
+        try:
+            invoked_with = lex.read()
+        except MissingClosingQuotation:
+            invoked_with = None
+        command = self.__commands__.get(invoked_with) if invoked_with is not None else None
+        while isinstance(command, Group):
             try:
-                command = command.__commands__[command_name]  # type: ignore
-            except (AttributeError, KeyError):
+                name = lex.read()
+            except MissingClosingQuotation:  # parsing the arguments raises it again, where it can be handled
+                break
+            if name is None:
+                break
+            if name not in command.__commands__:
                 lex.undo()
                 break
+            command = command.__commands__[name]
 
         return cls(
             bot=self,
@@ -567,7 +597,7 @@ class Bot(GroupMixin, Client):
         if isinstance(prefixes, str):
             prefixes = (prefixes,)
         for prefix in prefixes:
-            if message.content.startswith(prefix):
+            if message.content.startswith(prefix) or message.clean_content.startswith(prefix):
                 return prefix
 
     def get_cog(self, name: str) -> Cog[Self] | None:
@@ -600,7 +630,7 @@ class Bot(GroupMixin, Client):
             else:
                 return await ctx.command.on_error(ctx, error)  # type: ignore
 
-        if ctx.cog and not ctx.cog is not self:
+        if ctx.cog and ctx.cog is not self:
             assert not isinstance(ctx.cog, Bot)
             return await ctx.cog.cog_command_error(ctx, error)
 

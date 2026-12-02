@@ -154,7 +154,7 @@ class CommandOnCooldown(CommandError):
 
     def __init__(self, retry_after: float):
         self.retry_after = retry_after
-        super().__init__(f"Command is on cooldown for {retry_after:.2} more seconds")
+        super().__init__(f"Command is on cooldown for {retry_after:.2f} more seconds")
 
 
 class MissingClosingQuotation(CommandError):
