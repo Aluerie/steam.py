@@ -11,7 +11,7 @@ jobs:
       - uses: astral-sh/setup-uv@v10.3.3
 
       - name: Check formatting
-        run: uvx ruff@0.17.6 format --check
+        run: uv run --locked --only-group dev ruff format --check
 
       - name: Lint
-        run: uvx ruff@0.17.6 check --output-format github
+        run: uv run --locked --only-group dev ruff check --output-format github
