@@ -106,17 +106,6 @@ ignore = ["F401", "F402", "F403", "F405", "PERF203", "RUF001", "RUF009", "RUF022
 split-on-trailing-comma = true
 combine-as-imports = true
 
-[tool.mypy]
-ignore_missing_imports = true
-disallow_untyped_defs = true
-disallow_incomplete_defs = true
-check_untyped_defs = true
-disallow_untyped_decorators = true
-allow_redefinition = true
-show_error_codes = true
-warn_no_return = false
-pretty = true
-
 [tool.ty.src]
 exclude = ["docs"]
 

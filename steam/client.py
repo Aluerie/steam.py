@@ -1325,15 +1325,17 @@ class Client:
             if not total:
                 return []
 
+            history = data.get("trades", ())
+            if not history:
+                return []
+            previous_time = history[-1]["time_init"]
+
             descriptions = data.get("descriptions", ())
             trades = [
                 TradeOffer._from_history(self._state, trade, descriptions)  # ty: ignore[invalid-argument-type]
-                for trade in data.get("trades", ())
+                for trade in history
                 if after_timestamp < trade["time_init"] < before_timestamp
             ]
-            previous_created_at = trades[-1].created_at
-            assert previous_created_at is not None
-            previous_time = int(previous_created_at.timestamp())
             for trade, partner in zip(trades, await self._state._maybe_users(trade.user.id64 for trade in trades)):
                 trade.user = partner
                 for item in trade.receiving:

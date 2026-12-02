@@ -651,11 +651,12 @@ class GroupMixin(Generic[CogT]):
         """
         try:
             command = self.__commands__.pop(name)
-        except ValueError:
+        except KeyError:
             return None
 
-        for alias in command.aliases:
-            del self.__commands__[alias]
+        for name in (command.name, *command.aliases):
+            if self.__commands__.get(name) is command:  # it could belong to another command if adding this one failed
+                del self.__commands__[name]
         return command
 
     def get_command(self, name: str) -> Command[CogT] | None:
