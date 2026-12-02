@@ -1,6 +1,6 @@
 version: 2
 
-# everything goes into a single pull request
+# everything goes into a single pull request every 3 months
 multi-ecosystem-groups:
   dependencies:
     schedule:
