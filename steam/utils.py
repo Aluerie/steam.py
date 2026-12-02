@@ -20,6 +20,7 @@ import struct
 import sys
 import textwrap
 import threading
+import time
 import weakref
 from collections.abc import (
     AsyncGenerator,
@@ -599,6 +600,11 @@ def decode_jwt(token: str, /) -> JWTToken:
 
     # python doesn't like the lack of padding on the end of the JWT so we need to add it back
     return JSON_LOADS(base64.b64decode(f"{jwt}==", altchars=b"-_"))
+
+
+def jwt_expires_soon(token: str, /) -> bool:
+    """Whether the token is expired or is about to be in the next 5 minutes."""
+    return decode_jwt(token)["exp"] - 5 * 60 < time.time()
 
 
 @dataclass(slots=True)

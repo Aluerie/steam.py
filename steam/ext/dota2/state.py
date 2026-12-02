@@ -69,14 +69,14 @@ class GCState(GCState_[Any]):  # TODO: implement basket-analogy for dota2
         # apart (no job id echo, nothing to check) are serialised per response type.
         self._request_locks: defaultdict[type[GCProtobufMessage], asyncio.Lock] = defaultdict(asyncio.Lock)
 
-    def _store_user(self, proto: friends.CMsgClientPersonaStateFriend) -> User:
+    def _store_user(self, proto: friends.CMsgClientPersonaStateFriend, status_flags: int = 0) -> User:
         try:
             user = self._users[_ID64_TO_ID32(proto.friendid)]
         except KeyError:
             user = User(state=self, proto=proto)
             self._users[user.id] = user
         else:
-            user._update(proto)
+            user._update(proto, status_flags)
         return user
 
     def get_partial_user(self, id: Intable) -> PartialUser:
@@ -99,10 +99,13 @@ class GCState(GCState_[Any]):  # TODO: implement basket-analogy for dota2
 
     @parser
     def parse_client_goodbye(self, msg: sdk.ConnectionStatus | None = None) -> None:
-        if msg is None or msg.status == sdk.GCConnectionStatus.NoSession:
-            self.dispatch("gc_disconnect")
+        # the GC repeats the status for every ping while it's down, and every status but this one means no requests
+        if msg is None or msg.status != sdk.GCConnectionStatus.HaveSession:
+            was_ready = self._gc_ready.is_set()
             self._gc_connected.clear()
             self._gc_ready.clear()
+            if was_ready:
+                self.dispatch("gc_disconnect")
         if msg is not None:
             self.dispatch("gc_status_change", msg.status)
 
@@ -158,7 +161,8 @@ class GCState(GCState_[Any]):  # TODO: implement basket-analogy for dota2
         """Fetch Top Source TV Games."""
         # a lookup by lobby_ids is answered with a single response holding every requested game
         # (start_game 0, specific_games True), so it never pages
-        specific_games = bool(kwargs.get("lobby_ids"))
+        lobby_ids = frozenset(kwargs.get("lobby_ids") or ())
+        specific_games = bool(lobby_ids)
         if specific_games:
             kwargs.pop("start_game", None)
         start_game = kwargs.get("start_game") or 0
@@ -168,7 +172,10 @@ class GCState(GCState_[Any]):  # TODO: implement basket-analogy for dota2
         # #     raise ValueError("start_game should be between 0 and 90 inclusively.")
 
         def check(start_game: int, msg: watch.GCToClientFindTopSourceTVGamesResponse) -> bool:
-            return msg.start_game == start_game and msg.specific_games == specific_games
+            if msg.start_game != start_game or msg.specific_games != specific_games:
+                return False
+            # a late response to an earlier lookup that timed out has other lobbies
+            return not lobby_ids or not msg.game_list or any(game.lobby_id in lobby_ids for game in msg.game_list)
 
         # responses only carry `start_game`, so concurrent searches with different filters would mix up pages
         async with self._request_locks[watch.GCToClientFindTopSourceTVGamesResponse]:

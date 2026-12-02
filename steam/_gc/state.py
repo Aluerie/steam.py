@@ -99,10 +99,7 @@ class GCState(ConnectionState, Generic[Inv]):
     def __init_subclass__(cls) -> None:
         cls.gc_parsers = {}
         for _, func in inspect.getmembers(cls, lambda x: inspect.isfunction(x) and hasattr(x, "__parser__")):
-            try:
-                params = list(inspect.get_annotations(func, eval_str=True).values())
-            except NameError:
-                continue
+            params = list(inspect.get_annotations(func, eval_str=True).values())
             msg = (
                 args[0] if (args := get_args(params[0])) else params[0]
             )  # if it's a union only use the first type (Message | None or Message | Any)

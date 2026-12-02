@@ -43,6 +43,7 @@ class ClientUser(ClientUser_):
 class Client(Client_):
     _state: GCState[Any]
     _GC_HEART_BEAT: ClassVar = 30.0
+    _GC_FIRST_RETRY: ClassVar = 5.0
 
     _ClientUserCls: ClassVar[type[ClientUser]] = ClientUser  # ideally one day this will be a generic
     _GC_BASES: Final[tuple[type[GCState[Any]], ...]] = ()
@@ -76,19 +77,34 @@ class Client(Client_):
     def _get_state(self, **options: Any) -> GCState[Any]:
         return type("GCState", self._GC_BASES, {})(self, **options)
 
+    def _handle_login(self) -> None:
+        super()._handle_login()
+        # on the websocket's task group, so it ends together with the connection
+        self._state.ws.tg.create_task(self._ping_gc(), name="steam.py: GC ping")
+
     async def _ping_gc(self) -> None:
-        while not self.is_closed():
-            # cleared while the connection to Steam is down, so pinging pauses until it's back
-            await self._state.login_complete.wait()
+        delay = self._GC_FIRST_RETRY
+        while True:
             try:
                 for base in self._GC_BASES:
                     if (msg := base._get_gc_message(self._state)) is not None:
                         await self._state.ws.send_gc_message(msg)
             except RAISED_EXCEPTIONS:
-                log.debug("Couldn't ping the GC, the connection to Steam dropped")
+                return log.debug("Couldn't ping the GC, the connection to Steam dropped")
             except Exception:
                 log.exception("Failed to ping the GC")
-            await asyncio.sleep(self._GC_HEART_BEAT)
+
+            # the GC can miss the first messages after launching the app, so don't wait for long until it answers
+            if self.is_gc_ready():
+                delay = self._GC_FIRST_RETRY
+                await asyncio.sleep(self._GC_HEART_BEAT)
+            else:
+                await asyncio.sleep(delay)
+                delay = min(delay * 2, self._GC_HEART_BEAT)
+
+    def _apps_to_play(self, apps: list[App]) -> list[App]:
+        # playing something else shouldn't end the GC session, only an empty list does
+        return [*self._GC_APPS.values(), *(app for app in apps if app.id not in self._GC_APPS)] if apps else []
 
     def is_gc_ready(self) -> bool:
         """Specifies if the client is connected to the Game Coordinator.
@@ -98,42 +114,15 @@ class Client(Client_):
         """
         return self._state._gc_ready.is_set()
 
-    @overload
-    async def login(
-        self,
-        username: str,
-        password: str,
-        *,
-        shared_secret: str = ...,
-        identity_secret: str = ...,
-    ) -> None: ...
-
-    @overload
-    async def login(
-        self,
-        *,
-        refresh_token: str,
-        shared_secret: str = ...,
-        identity_secret: str = ...,
-    ) -> None: ...
-
-    async def login(self, *args: Any, **kwargs: Any) -> None:
-        ping = asyncio.create_task(self._ping_gc(), name="steam.py: GC ping")
-        try:
-            await super().login(*args, **kwargs)
-        finally:
-            # the ping loop can be stuck waiting for a login that's never coming once the client is closed
-            ping.cancel()
-            await asyncio.wait([ping])
-
     async def _handle_ready(self) -> None:
-        us = self._state._original_client_user_msg
-        assert us is not None
         current_user = self._state.user
-        user = self.http.user = self.__class__._ClientUserCls(self._state, us)
-        user._friends = current_user._friends
-        user._inventory_locks = current_user._inventory_locks
-        self._state.user = user
+        if not isinstance(current_user, self.__class__._ClientUserCls):  # it already is one after a reconnect
+            us = self._state._original_client_user_msg
+            assert us is not None
+            user = self.http.user = self._state.user = self.__class__._ClientUserCls(self._state, us)
+            user._friends = current_user._friends
+            user._inventory_locks = current_user._inventory_locks
+            self._state._users[user.id] = user  # type: ignore
         await super()._handle_ready()
 
     async def wait_until_gc_ready(self) -> None:

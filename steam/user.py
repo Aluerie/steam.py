@@ -43,6 +43,22 @@ __all__ = (
 )
 
 
+class _PersonaStateFlag:
+    """The parts of ``EClientPersonaStateFlag`` that :meth:`_BaseUser._update` needs."""
+
+    Status = 1
+    PlayerName = 2
+    QueryPort = 4
+    Presence = 16
+    LastSeen = 64
+    ExtraInfo = 256
+    DataBlob = 512
+    RichPresence = 4096
+
+    STATE = Status | Presence
+    GAME = Status | QueryPort | ExtraInfo | DataBlob
+
+
 class _BaseUser(BaseUser):
     __slots__ = (
         "name",
@@ -64,35 +80,53 @@ class _BaseUser(BaseUser):
         self.rich_presence = None  # ensure the attr exists
         self._update(proto)
 
-    def _update(self, proto: UserProto, /) -> None:
-        self.name = proto.player_name
-        """The user's username."""
-        self._avatar_sha = proto.avatar_hash
+    def _update(self, proto: UserProto, /, status_flags: int = 0) -> None:
+        """Update the user from what Steam sent about them.
 
-        self.game_server_ip = IPv4Address(proto.game_server_ip) if proto.game_server_ip else None
-        """The IP address of the game server the user is currently playing on."""
-        self.game_server_port = proto.game_server_port or None
-        """The port of the game server the user is currently playing on."""
+        ``status_flags`` says which parts of the user the message is about, the other parts are only updated if they're
+        there anyway. ``0`` means everything, except for the rich presence.
+        """
 
-        self.last_logoff = DateTime.from_timestamp(proto.last_logoff)
-        """The last time the user logged off from steam."""
-        self.last_logon = DateTime.from_timestamp(proto.last_logon)
-        """The last time the user logged into steam."""
-        self.last_seen_online = DateTime.from_timestamp(proto.last_seen_online)
-        """The last time the user could be seen online."""
+        def includes(flags: int, *fields: str) -> bool:
+            return not status_flags or status_flags & flags > 0 or any(map(proto.is_set, fields))
+
+        if includes(_PersonaStateFlag.PlayerName, "player_name"):
+            self.name = proto.player_name
+            """The user's username."""
+        if includes(_PersonaStateFlag.Presence, "avatar_hash"):
+            self._avatar_sha = proto.avatar_hash
+
+        if includes(_PersonaStateFlag.LastSeen, "last_logoff", "last_logon", "last_seen_online"):
+            self.last_logoff = DateTime.from_timestamp(proto.last_logoff)
+            """The last time the user logged off from steam."""
+            self.last_logon = DateTime.from_timestamp(proto.last_logon)
+            """The last time the user logged into steam."""
+            self.last_seen_online = DateTime.from_timestamp(proto.last_seen_online)
+            """The last time the user could be seen online."""
+
+        if includes(_PersonaStateFlag.GAME, "game_played_app_id", "gameid"):
+            self.game_server_ip = IPv4Address(proto.game_server_ip) if proto.game_server_ip else None
+            """The IP address of the game server the user is currently playing on."""
+            self.game_server_port = proto.game_server_port or None
+            """The port of the game server the user is currently playing on."""
+            self.app = (
+                PartialApp(self._state, name=proto.game_name, id=proto.game_played_app_id or proto.gameid)
+                if proto.game_played_app_id or proto.gameid == CUSTOM_APP_ID
+                else None
+            )
+            """The app the user is playing. Is ``None`` if the user isn't in a app or one that is recognised by the API."""
+
         if proto.is_set("rich_presence"):
             self.rich_presence = {message.key: message.value for message in proto.rich_presence}
-        """The rich presence of the user."""
-        self.app = (
-            PartialApp(self._state, name=proto.game_name, id=proto.game_played_app_id or proto.gameid)
-            if proto.game_played_app_id or proto.gameid == CUSTOM_APP_ID
-            else None
-        )
-        """The app the user is playing. Is ``None`` if the user isn't in a app or one that is recognised by the API."""
-        self.state = PersonaState.try_value(proto.persona_state)
-        """The current persona state of the account (e.g. LookingToTrade)."""
-        self.flags = PersonaStateFlag.try_value(proto.persona_state_flags)
-        """The persona state flags of the account."""
+            """The rich presence of the user. Is ``None`` if they have none, e.g. if they aren't in an app."""
+        elif self.app is None or status_flags & _PersonaStateFlag.RichPresence:
+            self.rich_presence = None  # an empty list looks the same as one that wasn't sent
+
+        if includes(_PersonaStateFlag.STATE, "persona_state"):
+            self.state = PersonaState.try_value(proto.persona_state)
+            """The current persona state of the account (e.g. LookingToTrade)."""
+            self.flags = PersonaStateFlag.try_value(proto.persona_state_flags)
+            """The persona state flags of the account."""
 
 
 class User(_BaseUser, Messageable["UserMessage"]):
@@ -131,7 +165,6 @@ class User(_BaseUser, Messageable["UserMessage"]):
     async def remove(self) -> None:
         """Remove the user from your friends list."""
         await self._state.remove_user(self.id64)
-        self._state.user._friends.pop(self.id, None)
 
     async def cancel_invite(self) -> None:
         """Cancels an invitation sent to the user. This effectively does the same thing as :meth:`remove`."""

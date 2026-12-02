@@ -48,14 +48,14 @@ class GCState(GCState_[Backpack]):
         self.casket_items: dict[AssetID, CasketItem] = {}
         self.waiting_for_casket_items: dict[AssetID, asyncio.Future[CasketItem]] = {}
 
-    def _store_user(self, proto: friends.CMsgClientPersonaStateFriend) -> User:
+    def _store_user(self, proto: friends.CMsgClientPersonaStateFriend, status_flags: int = 0) -> User:
         try:
             user = self._users[_ID64_TO_ID32(proto.friendid)]
         except KeyError:
             user = User(state=self, proto=proto)
             self._users[user.id] = user
         else:
-            user._update(proto)
+            user._update(proto, status_flags)
         return user
 
     def get_partial_user(self, id: Intable) -> PartialUser:

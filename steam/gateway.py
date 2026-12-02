@@ -25,7 +25,7 @@ from gzip import FCOMMENT, FEXTRA, FHCRC, FNAME
 from ipaddress import IPv4Address
 from operator import attrgetter
 from types import CoroutineType
-from typing import TYPE_CHECKING, Any, Final, Generic, Self, TypeAlias, overload
+from typing import TYPE_CHECKING, Any, Final, Generic, Never, Self, TypeAlias, overload
 from zlib import MAX_WBITS, decompress
 
 import aiohttp
@@ -51,6 +51,7 @@ from .protobufs import (
     client_server_2,
     friends,
     login,
+    notifications,
 )
 from .types.id import ID64, AppID
 from .user import AnonymousClientUser, ClientUser
@@ -59,7 +60,6 @@ if TYPE_CHECKING:
     from collections.abc import AsyncGenerator, Callable, Iterable
 
     from .client import Client
-    from .enums import UIMode
     from .protobufs.base import CMsgMulti
     from .state import ConnectionState
     from .types.http import Coro, IPAdress
@@ -71,6 +71,7 @@ __all__ = (
     "CMServer",
     "Msgs",
     "RAISED_EXCEPTIONS",
+    "TEMPORARY_RESULTS",
 )
 
 log = logging.getLogger(__name__)
@@ -229,6 +230,20 @@ LOGIN_REJECTED_RESULTS: Final = frozenset(
         Result.AccountNotFound,
     }
 )
+# results Steam answers with while it's having problems, e.g. during the maintenance on Tuesdays
+TEMPORARY_RESULTS: Final = frozenset(
+    {
+        Result.Fail,
+        Result.NoConnection,
+        Result.Busy,
+        Result.Timeout,
+        Result.ServiceUnavailable,
+        Result.ConnectFailed,
+        Result.RemoteDisconnect,
+        Result.TryAnotherCM,
+        Result.RemoteCallFailed,
+    }
+)
 
 
 class KeepAliveHandler(threading.Thread):
@@ -320,8 +335,7 @@ class SteamWebSocket:
         self.cm_list = cm_list
         self.cm = cm
         self.tg = asyncio.TaskGroup()
-        # the keep alive
-        self._keep_alive: KeepAliveHandler
+        self._keep_alive: KeepAliveHandler | None = None
         self._dispatch = state.dispatch
         self.thread_id = threading.get_ident()
 
@@ -343,16 +357,42 @@ class SteamWebSocket:
         self.connect_time: datetime
 
     async def __aenter__(self) -> Self:
-        await self.tg.__aenter__()
-        return self
+        return self  # the task group is entered while connecting, as logging in needs it already
 
     async def __aexit__(self, *args: Any) -> None:
-        await self.tg.__aexit__(*args)
+        try:
+            await self._shut_down()
+        finally:
+            await self.tg.__aexit__(*args)
+
+    async def _shut_down(self) -> None:
+        """Close the socket, stop the heartbeat and fail everything that's still waiting for a message."""
+        self.closed = True
+        if self._keep_alive is not None:
+            self._keep_alive.stop()
+            self._keep_alive = None
+
+        for entry in (*self.listeners, *self.gc_listeners):
+            if not entry.future.done():
+                entry.future.set_exception(ConnectionClosed(self.cm))
+                entry.future.exception()  # don't warn about the ones nobody awaits anymore
+        self.listeners.clear()
+        self.gc_listeners.clear()
+
+        if not self.socket.closed:
+            await self.close()
+
+    async def handle_close(self) -> Never:
+        """Shut this connection down and raise :exc:`ConnectionClosed`."""
+        if not self.closed:
+            log.info("Connection to %s closed", self.cm.url)
+            await self._shut_down()
+        raise ConnectionClosed(self.cm)
 
     @property
     def latency(self) -> float:
         """Measures latency between a heartbeat send and the heartbeat interval in seconds."""
-        return self._keep_alive.latency
+        return float("nan") if self._keep_alive is None else self._keep_alive.latency
 
     @overload
     def wait_for(
@@ -443,6 +483,7 @@ class SteamWebSocket:
         }
         if state.intents & Intents.ChatGroups > 0:
             events["chat groups"] = state.handled_chat_groups
+        if state.intents & Intents.Users > 0:
             events["friends"] = state.handled_friends
 
         async def inner():
@@ -464,9 +505,17 @@ class SteamWebSocket:
         state._ready_task = self.tg.create_task(inner(), name="steam.py: dispatch ready")
 
     @classmethod
-    async def from_client(
-        cls, client: Client, /, refresh_token: str | None = None, cm_list: AsyncGenerator[CMServer, None] | None = None
-    ) -> SteamWebSocket:
+    async def _connect(
+        cls,
+        client: Client,
+        cm_list: AsyncGenerator[CMServer, None] | None,
+        log_on: Callable[[Self], Coro[None]],
+    ) -> Self:
+        """Connect to the first CM that answers and log on to it.
+
+        The returned websocket has to be used with ``async with``, that's what cleans it up. If logging on fails, it's
+        cleaned up here.
+        """
         state = client._state
         cm_list = cm_list or fetch_cm_list(state)
 
@@ -480,77 +529,90 @@ class SteamWebSocket:
             log.debug("Connected to %s", cm.url)
 
             self = cls(state, socket, cm_list, cm)
-            old_tg = self.tg
-            self.tg = client._tg
             client.ws = self
-            self._dispatch("connect")
-
-            async with self.poll():
-                await self.send_proto(login.CMsgClientHello(PROTOCOL_VERSION))
-
-                self.refresh_token = refresh_token or await self.fetch_refresh_token()
-                self.id64 = parse_id64(utils.decode_jwt(self.refresh_token)["sub"])
-
-                self.dispatch_ready()
-                msg: login.CMsgClientLogonResponse = await self.send_proto_and_wait(
-                    login.CMsgClientLogon(
-                        protocol_version=PROTOCOL_VERSION,
-                        client_package_version=1561159470,
-                        client_os_type=16,
-                        client_language=state.language.api_name,
-                        supports_rate_limit_response=True,
-                        chat_mode=2,
-                        access_token=self.refresh_token,  # lol
-                    ),
-                    check=lambda msg: isinstance(msg, login.CMsgClientLogonResponse),
-                )
-                if msg.result != Result.OK:
-                    log.warning("Failed to login with result: %r", msg.result)
-                    try:
-                        await self._state.handle_close()
-                    except ConnectionClosed:
-                        if msg.result in LOGIN_REJECTED_RESULTS:  # retrying won't help with these
-                            raise InvalidCredentials(f"Steam rejected the login with {msg.result!r}") from None
-                        raise
-
-                self.public_ip = IPv4Address(msg.public_ip.v4)
-                self.connect_time = utils.DateTime.now()
-                self.session_id = msg.header.session_id
-
-                us = await anext(self.fetch_users((self.id64,)))
-                client.http.user = ClientUser(state, us)
-                if hasattr(self._state, "_original_client_user_msg"):
-                    self._state._original_client_user_msg = us  # type: ignore
-                state._users[client.user.id] = client.user  # type: ignore
-                self._state.cell_id = msg.cell_id
-
-                self._keep_alive = KeepAliveHandler(
-                    ws=self, interval=msg.heartbeat_seconds, loop=asyncio.get_running_loop()
-                )
-                self._keep_alive.start()
-                log.debug("Heartbeat started.")
-
-                state.login_complete.set()
-
-                await self.send_um(chat.GetMyChatRoomGroupsRequest())
-                await self.send_proto(friends.CMsgClientGetEmoticonList())
-                await self._state.fetch_notifications()
-                await self.send_proto(
-                    login.CMsgClientServerTimestampRequest(client_request_timestamp=int(time.time() * 1000))
-                )
-                await self.change_presence(
-                    apps=self._state._apps,
-                    state=self._state._state,
-                    flags=self._state._flags,
-                    force_kick=self._state._force_kick,
-                )
-
-                self._dispatch("login")
-                log.debug("Logon completed")
-                self.tg = old_tg
-
-                return self
+            await self.tg.__aenter__()
+            try:
+                self._dispatch("connect")
+                async with self.poll():
+                    await log_on(self)
+            except BaseException as exc:
+                await self.__aexit__(type(exc), exc, exc.__traceback__)
+                raise
+            return self
         raise NoCMsFound("No CMs found could be connected to. Steam is likely down")
+
+    def _start_keep_alive(self, interval: int) -> None:
+        self._keep_alive = KeepAliveHandler(ws=self, interval=interval, loop=asyncio.get_running_loop())
+        self._keep_alive.start()
+        log.debug("Heartbeat started.")
+
+    @classmethod
+    async def from_client(
+        cls, client: Client, /, refresh_token: str | None = None, cm_list: AsyncGenerator[CMServer, None] | None = None
+    ) -> SteamWebSocket:
+        return await cls._connect(client, cm_list, partial(cls._log_on, refresh_token=refresh_token))
+
+    async def _log_on(self, refresh_token: str | None) -> None:
+        state = self._state
+        client = state.client
+
+        await self.send_proto(login.CMsgClientHello(PROTOCOL_VERSION))
+
+        self.refresh_token = refresh_token or await self.fetch_refresh_token()
+        self.id64 = parse_id64(utils.decode_jwt(self.refresh_token)["sub"])
+
+        self.dispatch_ready()
+        msg: login.CMsgClientLogonResponse = await self.send_proto_and_wait(
+            login.CMsgClientLogon(
+                protocol_version=PROTOCOL_VERSION,
+                client_package_version=1561159470,
+                client_os_type=16,
+                client_language=state.language.api_name,
+                supports_rate_limit_response=True,
+                chat_mode=2,
+                access_token=self.refresh_token,  # lol
+            ),
+            check=lambda msg: isinstance(msg, login.CMsgClientLogonResponse),
+        )
+        if msg.result != Result.OK:
+            log.warning("Failed to login with result: %r", msg.result)
+            if msg.result in LOGIN_REJECTED_RESULTS:  # retrying won't help with these
+                raise InvalidCredentials(f"Steam rejected the login with {msg.result!r}")
+            raise ConnectionClosed(self.cm)
+
+        self.public_ip = IPv4Address(msg.public_ip.v4)
+        self.connect_time = utils.DateTime.now()
+        self.session_id = msg.header.session_id
+
+        us, _ = await anext(self.fetch_users((self.id64,)))
+        if client.http.user is None or client.http.user.id64 != self.id64:
+            client.http.user = state.user = ClientUser(state, us)
+        else:  # a reconnect, keep the object as it holds the friends and people can have references to it
+            client.http.user._update(us)
+        if hasattr(state, "_original_client_user_msg"):
+            state._original_client_user_msg = us  # type: ignore
+        state._users[client.user.id] = client.user  # type: ignore
+        state.cell_id = msg.cell_id
+
+        self._start_keep_alive(msg.heartbeat_seconds)
+
+        await self.send_um(chat.GetMyChatRoomGroupsRequest())
+        await self.send_proto(friends.CMsgClientGetEmoticonList())
+        # the response is handled by the parser, logging in doesn't depend on it
+        await self.send_um(notifications.GetSteamNotificationsRequest(include_hidden=True))
+        await self.send_proto(login.CMsgClientServerTimestampRequest(client_request_timestamp=int(time.time() * 1000)))
+        await self.change_presence(
+            apps=state._apps,
+            state=state._state,
+            flags=state._flags,
+            ui_mode=state._ui_mode if state._ui_mode != UIMode.Desktop else None,  # Steam assumes desktop
+            force_kick=state._force_kick,
+        )
+
+        state.login_complete.set()
+        client._handle_login()
+        self._dispatch("login")
+        log.debug("Logon completed")
 
     async def fetch_refresh_token(self) -> str:
         client = self._state.client
@@ -576,6 +638,10 @@ class SteamWebSocket:
                 website_id="Client",
             )
         )
+        if begin_resp.result in LOGIN_REJECTED_RESULTS:
+            raise InvalidCredentials(f"Steam rejected the login with {begin_resp.result!r}")
+        if begin_resp.result in TEMPORARY_RESULTS:
+            raise WSException(begin_resp)
 
         if not begin_resp.allowed_confirmations:
             raise AuthenticatorError("No valid auth session guard type was found")
@@ -628,17 +694,14 @@ class SteamWebSocket:
         count = 0
         while True:
             code = await self._state.client.code()
-            try:
-                code_msg: auth.UpdateAuthSessionWithSteamGuardCodeResponse = await self.send_proto_and_wait(
-                    auth.UpdateAuthSessionWithSteamGuardCodeRequest(
-                        client_id=begin_resp.client_id,
-                        steamid=begin_resp.steamid,
-                        code=code,
-                        code_type=type,
-                    )
+            code_msg: auth.UpdateAuthSessionWithSteamGuardCodeResponse = await self.send_proto_and_wait(
+                auth.UpdateAuthSessionWithSteamGuardCodeRequest(
+                    client_id=begin_resp.client_id,
+                    steamid=begin_resp.steamid,
+                    code=code,
+                    code_type=type,
                 )
-            except ConnectionClosed:
-                continue
+            )
             if code_msg.result == Result.TwoFactorCodeMismatch:
                 count += 1
                 if count > 3:
@@ -681,73 +744,53 @@ class SteamWebSocket:
 
     @utils.call_once(wait=True)
     async def access_token(self) -> str:
-        try:
-            return self._access_token
-        except AttributeError:
+        token: str | None = getattr(self, "_access_token", None)
+        if token is None or utils.jwt_expires_soon(token):
             msg: auth.GenerateAccessTokenForAppResponse = await self.send_um_and_wait(
                 auth.GenerateAccessTokenForAppRequest(self.refresh_token, self.id64)
             )
             if msg.result != Result.OK:
-                raise WSException(msg) from None
-            self._access_token = msg.access_token
-            return msg.access_token
+                raise WSException(msg)
+            self._access_token = token = msg.access_token
+        return token
 
     @classmethod
     async def anonymous_login_from_client(
         cls, client: Client, cm_list: AsyncGenerator[CMServer, None] | None = None
     ) -> SteamWebSocket:
-        state = client._state
-        cm_list = cm_list or fetch_cm_list(state)
-        async for cm in cm_list:
-            log.info("Attempting to create a websocket connection to %s (load: %f)", cm.url, cm.weighted_load)
-            try:
-                socket = await cm.connect()
-            except aiohttp.ClientError:
-                continue
-            log.debug("Connected to %s", cm.url)
+        self = await cls._connect(client, cm_list, cls._log_on_anonymously)
+        await client._handle_ready()
+        return self
 
-            self = cls(state, socket, cm_list, cm)
-            client.ws = self
-            self._dispatch("connect")
+    async def _log_on_anonymously(self) -> None:
+        state = self._state
+        self.id64 = parse_id64(0, type=Type.AnonUser, universe=Universe.Public)
 
-            self.id64 = parse_id64(0, type=Type.AnonUser, universe=Universe.Public)
+        msg: login.CMsgClientLogonResponse = await self.send_proto_and_wait(
+            login.CMsgClientLogon(
+                protocol_version=PROTOCOL_VERSION,
+                client_package_version=1561159470,
+                client_language=state.language.api_name,
+            ),
+            check=lambda msg: isinstance(msg, login.CMsgClientLogonResponse),
+        )
+        if msg.result != Result.OK:
+            log.warning("Failed to login with result: %r", msg.result)
+            raise ConnectionClosed(self.cm)
 
-            async with self.poll():
-                msg: login.CMsgClientLogonResponse = await self.send_proto_and_wait(
-                    login.CMsgClientLogon(
-                        protocol_version=PROTOCOL_VERSION,
-                        client_package_version=1561159470,
-                        client_language=state.language.api_name,
-                    ),
-                    check=lambda msg: isinstance(msg, login.CMsgClientLogonResponse),
-                )
-                if msg.result != Result.OK:
-                    log.debug("Failed to login with result: %r", msg.result)
-                    await self._state.handle_close()
+        self.session_id = msg.header.session_id
+        self.id64 = ID64(msg.header.steam_id)
+        state.cell_id = msg.cell_id
 
-                self.session_id = msg.header.session_id
-                self.id64 = ID64(msg.header.steam_id)
-                self._state.cell_id = msg.cell_id
+        self._start_keep_alive(msg.heartbeat_seconds)
 
-                self._keep_alive = KeepAliveHandler(
-                    ws=self, interval=msg.heartbeat_seconds, loop=asyncio.get_running_loop()
-                )
-                self._keep_alive.start()
-                log.debug("Heartbeat started.")
+        state.http.user = AnonymousClientUser(state, self.id64)  # type: ignore
 
-                state.login_complete.set()
-                state.http.user = AnonymousClientUser(state, self.id64)  # type: ignore
+        await self.send_proto(login.CMsgClientServerTimestampRequest(client_request_timestamp=int(time.time() * 1000)))
 
-                await self.send_proto(
-                    login.CMsgClientServerTimestampRequest(client_request_timestamp=int(time.time() * 1000))
-                )
-
-                self._dispatch("login")
-                log.debug("Logon completed")
-
-            await client._handle_ready()
-            return self
-        raise NoCMsFound("No CMs found could be connected to. Steam is likely down")
+        state.login_complete.set()
+        self._dispatch("login")
+        log.debug("Logon completed")
 
     async def poll_event(self) -> None:
         try:
@@ -762,7 +805,7 @@ class SteamWebSocket:
                 raise WebSocketClosure
             log.debug("Dropped unexpected message type: %r", message)
         except WebSocketClosure:
-            await self._state.handle_close()
+            await self.handle_close()
 
     def receive(self, message: bytes, /) -> None:
         emsg_value = READ_U32(message)
@@ -779,7 +822,7 @@ class SteamWebSocket:
 
         log.debug("Socket has received %r from the websocket.", msg)
 
-        if hasattr(self, "_keep_alive"):
+        if self._keep_alive is not None:
             self._keep_alive.tick()
 
         try:
@@ -821,10 +864,12 @@ class SteamWebSocket:
             del self.listeners[idx]
 
     async def send(self, data: bytes, /) -> None:
+        if self.closed:
+            raise ConnectionClosed(self.cm)
         try:
             await self.socket.send_bytes(data)
         except ConnectionResetError:
-            await self._state.handle_close()
+            await self.handle_close()
 
     async def send_proto(self, message: ProtoMsgs, /) -> None:
         message.header.steam_id = self.id64
@@ -910,7 +955,7 @@ class SteamWebSocket:
         ui_mode: UIMode | None = None,
         force_kick: bool = False,
     ) -> None:
-        self._state._apps = apps or self._state._apps
+        self._state._apps = apps if apps is not None else self._state._apps  # an empty list stops playing
         self._state._state = state or self._state._state
         self._state._ui_mode = ui_mode or self._state._ui_mode
         self._state._flags = flags or self._state._flags
@@ -936,7 +981,8 @@ class SteamWebSocket:
 
     async def fetch_users(
         self, user_id64s: Iterable[ID64]
-    ) -> AsyncGenerator[friends.CMsgClientPersonaStateFriend, None]:
+    ) -> AsyncGenerator[tuple[friends.CMsgClientPersonaStateFriend, int], None]:
+        """Yield every requested user once, in the order requested, with the status flags of the message they came in."""
         futs: list[asyncio.Future[friends.CMsgClientPersonaState]] = []
         user_id64s = dict.fromkeys(user_id64s)
 
@@ -971,10 +1017,14 @@ class SteamWebSocket:
                 ),
             )
 
-        for msg in await asyncio.wait_for(asyncio.gather(*futs), timeout=60):
+        users: dict[int, tuple[friends.CMsgClientPersonaStateFriend, int]] = {}
+        # the users come in groups, so many futures have the same message
+        for msg in {id(msg): msg for msg in await asyncio.wait_for(asyncio.gather(*futs), timeout=60)}.values():
             if msg.result not in (Result.OK, Result.Invalid):  # not sure if checking this is even useful
                 raise WSException(msg)
 
             for user in msg.friends:
-                if user.friendid in user_id64s:
-                    yield user
+                users[user.friendid] = user, msg.status_flags
+
+        for user_id64 in user_id64s:
+            yield users[user_id64]

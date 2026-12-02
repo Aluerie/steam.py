@@ -51,7 +51,7 @@ from .http import HTTPClient
 from .id import _ID64_TO_ID32
 from .models import CDNAsset, PriceOverview, Wallet, return_true
 from .package import FetchedPackage, License, Package, PartialPackage
-from .protobufs import store
+from .protobufs import client_server, store
 from .state import ConnectionState
 from .store import AppStoreItem, BundleStoreItem, PackageStoreItem, TransactionReceipt
 from .types.id import ID64, AppID, BundleID, PackageID, PublishedFileID, TradeOfferID
@@ -97,6 +97,14 @@ F = TypeVar("F", bound=CoroFunc)
 P = ParamSpec("P")
 
 NO_CMS_RETRY_DELAY: Final = 60  # seconds to wait after no CM could be connected to, i.e. while Steam is down
+MAX_RECONNECT_DELAY: Final = 20
+LOGIN_TIMEOUT: Final = 60
+
+
+def _is_recoverable(exc: BaseException) -> bool:
+    if isinstance(exc, WSException):
+        return exc.code in TEMPORARY_RESULTS
+    return isinstance(exc, RAISED_EXCEPTIONS)
 
 
 def _unrecoverable_error(exc: BaseException) -> BaseException | None:
@@ -106,8 +114,8 @@ def _unrecoverable_error(exc: BaseException) -> BaseException | None:
     A group holding a single other error gives back that error itself.
     """
     if not isinstance(exc, BaseExceptionGroup):
-        return None if isinstance(exc, RAISED_EXCEPTIONS) else exc
-    _, rest = exc.split(RAISED_EXCEPTIONS)
+        return None if _is_recoverable(exc) else exc
+    _, rest = exc.split(_is_recoverable)
     while isinstance(rest, BaseExceptionGroup) and len(rest.exceptions) == 1:
         rest = rest.exceptions[0]
     return rest
@@ -259,7 +267,7 @@ class Client:
     @property
     def refresh_token(self) -> str | None:
         """The refresh token for the logged in account, can be used to login."""
-        return None if self.ws is None else self.ws.refresh_token
+        return getattr(self.ws, "refresh_token", None)  # not set until the websocket has logged in
 
     @property
     def wallet(self) -> Wallet:
@@ -372,6 +380,9 @@ class Client:
         else:
             self._schedule_event(coro, method, *args, **kwargs)
 
+    def _handle_login(self) -> None:
+        """Called after every successful logon, when the websocket's task group can be used."""
+
     async def _handle_ready(self) -> None:
         self._ready.set()
         self.dispatch("ready")
@@ -458,8 +469,9 @@ class Client:
                 if self._state._active_auth_tickets:
                     self._state._active_auth_tickets.clear()
                     await self._state.deactivate_auth_session_tickets()
-                await self.change_presence(apps=[])  # disconnect from games
-                await self._state.handle_close()
+                # disconnect from games, not using change_presence as that'd forget them for the next login
+                await self.ws.send_proto(client_server.CMsgClientGamesPlayed(games_played=[]))
+                await self.ws.handle_close()
             except ConnectionClosed:
                 pass
 
@@ -497,7 +509,7 @@ class Client:
             async def throttle() -> None:
                 now = time.monotonic()
                 between = now - last_connect
-                sleep = random.random() * 4 if between > 300 else min(100 / between**0.5, 20)
+                sleep = random.random() * 4 if between > 300 else min(100 / max(between, 1) ** 0.5, MAX_RECONNECT_DELAY)
                 log.info("Attempting to connect to another CM in %ds", sleep)
                 await asyncio.sleep(sleep)
 
@@ -509,7 +521,7 @@ class Client:
                 last_connect = time.monotonic()
 
                 try:
-                    async with timeout(60):
+                    async with timeout(LOGIN_TIMEOUT):
                         self.ws = await login_func(
                             self,
                             *args,
@@ -522,7 +534,7 @@ class Client:
                     log.warning("Couldn't connect to any CM, Steam is likely down. Retrying in %ds", NO_CMS_RETRY_DELAY)
                     await asyncio.sleep(NO_CMS_RETRY_DELAY)
                     continue
-                except (*RAISED_EXCEPTIONS, BaseExceptionGroup) as exc:
+                except (*RAISED_EXCEPTIONS, WSException, BaseExceptionGroup) as exc:
                     self._connection_lost()
                     if (fatal := _unrecoverable_error(exc)) is not None:
                         if isinstance(fatal, InvalidCredentials) and reuses_refresh_token:
@@ -553,7 +565,7 @@ class Client:
                             pass
 
                     return
-                except (*RAISED_EXCEPTIONS, BaseExceptionGroup) as exc:
+                except (*RAISED_EXCEPTIONS, WSException, BaseExceptionGroup) as exc:
                     self._connection_lost()
                     if (fatal := _unrecoverable_error(exc)) is not None:
                         raise fatal from None
@@ -1437,7 +1449,12 @@ class Client:
         app
             An app to set your status as.
         apps
-            A list of apps to set your status to.
+            A list of apps to set your status to. Pass an empty list to stop playing.
+
+            Note
+            ----
+            If neither ``app`` nor ``apps`` is passed, the apps you are playing don't change.
+
         state
             The state to show your account as.
 
@@ -1453,12 +1470,19 @@ class Client:
         force_kick
             Whether to forcefully kick any other playing sessions.
         """
-        apps_ = [app.to_proto() for app in apps] if apps is not None else []
-        if app is not None:
-            apps_.append(app.to_proto())
+        to_play = None if app is None and apps is None else [*(apps or ()), *((app,) if app is not None else ())]
         if self.ws is None:
             raise RuntimeError("Client is not logged in")
-        await self.ws.change_presence(apps=apps_, state=state, flags=flags, ui_mode=ui_mode, force_kick=force_kick)
+        await self.ws.change_presence(
+            apps=[app.to_proto() for app in self._apps_to_play(to_play)] if to_play is not None else None,
+            state=state,
+            flags=flags,
+            ui_mode=ui_mode,
+            force_kick=force_kick,
+        )
+
+    def _apps_to_play(self, apps: list[App]) -> list[App]:
+        return apps
 
     async def trade_url(self, generate_new: bool = False) -> TradeURLInfo:
         """Fetches this account's trade url.

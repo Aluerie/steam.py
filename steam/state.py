@@ -91,7 +91,7 @@ from .utils import DateTime, cached_property, call_once
 
 if TYPE_CHECKING:
     from types import CoroutineType
-    from typing import Never, Self
+    from typing import Self
 
     from typing_extensions import Unpack
 
@@ -337,10 +337,9 @@ class ConnectionState:
     async def fetch_users(self, user_id64s: Iterable[ID64]) -> Sequence[User]:
         user_id64s = list(user_id64s)
         try:
-            users = [user async for user in self.ws.fetch_users(user_id64s)]
+            return [self._store_user(user, flags) async for user, flags in self.ws.fetch_users(user_id64s)]
         except TimeoutError:
-            users = [User._dict_to_proto(user) async for user in self.http.get_users(user_id64s)]
-        return [self._store_user(user) for user in users]
+            return [self._store_user(User._dict_to_proto(user)) async for user in self.http.get_users(user_id64s)]
 
     async def _maybe_user(self, id: Intable) -> User:
         steam_id = ID(id, type=Type.Individual)
@@ -362,20 +361,20 @@ class ConnectionState:
                 ret.append(None)
 
         if to_fetch:
-            for idxs, user in zip(to_fetch.values(), await self.fetch_users(to_fetch)):
-                for idx in idxs:
+            for user in await self.fetch_users(to_fetch):  # the web API doesn't keep the order
+                for idx in to_fetch[user.id64]:
                     ret[idx] = user
 
         return cast("list[User]", ret)
 
-    def _store_user(self, proto: friends.CMsgClientPersonaStateFriend) -> User:
+    def _store_user(self, proto: friends.CMsgClientPersonaStateFriend, status_flags: int = 0) -> User:
         try:
             user = self._users[_ID64_TO_ID32(proto.friendid)]
         except KeyError:
             user = User(state=self, proto=proto)
             self._users[user.id] = user
         else:
-            user._update(proto)
+            user._update(proto, status_flags)
         return user
 
     def get_friend(self, id: ID32) -> Friend:
@@ -397,7 +396,7 @@ class ConnectionState:
                 continue
 
             before = copy(after)
-            after._update(friend)
+            after._update(friend, msg.status_flags)
             self.dispatch("user_update", before, after)
 
     @parser
@@ -418,10 +417,13 @@ class ConnectionState:
                             if is_load:
                                 client_user_friends.append(id.id64)
                             else:
-                                user = await self.fetch_user(id.id64)
-                                assert user is not None
-                                self._store_friend(user)
+                                is_new = id.id not in self.user._friends
+                                friend = self._store_friend(await self.fetch_user(id.id64))
+                                if is_new:
+                                    self.dispatch("friend_add", friend)
                     else:
+                        if is_load and id.type == Type.Individual:  # accepted while we were disconnected
+                            client_user_friends.append(id.id64)
                         self.dispatch("invite_accept", invite)
                         if isinstance(invite, UserInvite):
                             if isinstance(invite.author, User):
@@ -465,7 +467,8 @@ class ConnectionState:
                             except KeyError:
                                 friend = self.user._friends.pop(id.id, None)
                                 if friend is None:
-                                    return log.debug("Unknown friend %s removed", id)
+                                    log.debug("Unknown friend %s removed", id)
+                                    continue
                                 self.dispatch("friend_remove", friend)
                                 continue
 
@@ -475,7 +478,8 @@ class ConnectionState:
                             except KeyError:
                                 clan = self._clans.pop(id.id, None)
                                 if clan is None:
-                                    return log.debug("Unknown clan %s removed", id)
+                                    log.debug("Unknown clan %s removed", id)
+                                    continue
                                 self.dispatch("clan_leave", clan)
                                 continue
                         case _:
@@ -2989,23 +2993,13 @@ class ConnectionState:
             raise WSException(msg)
 
     @parser
-    async def handle_close(self, _: login.CMsgClientLogOff | Any = None) -> Never:
-        if not self.ws.socket.closed:
-            await self.ws.close()
-        if hasattr(self.ws, "_keep_alive"):
-            self.ws._keep_alive.stop()
-            del self.ws._keep_alive
-        log.info("Websocket closed, cannot reconnect.")
-        self.ws.closed = True
-        raise ConnectionClosed(self.ws.cm)
-
-    @parser
     def ack_heartbeat(self, msg: login.CMsgClientHeartBeat) -> None:
-        self.ws._keep_alive.ack()
+        if self.ws._keep_alive is not None:
+            self.ws._keep_alive.ack()
 
     @parser
     def set_steam_time(self, msg: login.CMsgClientServerTimestampResponse) -> None:
-        self.server_offset = timedelta(milliseconds=msg.server_timestamp_ms - msg.client_request_timestamp)
+        self.ws.server_offset = timedelta(milliseconds=msg.server_timestamp_ms - msg.client_request_timestamp)
 
     @parser
     def handle_multi(self, msg: base.CMsgMulti) -> None:
@@ -3017,8 +3011,9 @@ class ConnectionState:
             data = data[4 + size :]
 
     @parser
-    async def handle_logoff(self, msg: login.CMsgClientLoggedOff) -> Never:
-        await self.handle_close()
+    async def handle_logoff(self, msg: login.CMsgClientLoggedOff) -> None:
+        log.info("Steam logged us off with result: %r", msg.result)
+        await self.ws.handle_close()
 
     @parser
     async def parse_um(self, msg: UnifiedMessage) -> None:
@@ -3049,10 +3044,7 @@ class ConnectionState:
 
 ConnectionState.parsers = {}
 for _, func in inspect.getmembers(ConnectionState, lambda x: inspect.isfunction(x) and getattr(x, "__parser__", False)):
-    try:
-        params = list(inspect.get_annotations(func, eval_str=True).values())
-    except NameError:
-        continue
+    params = list(inspect.get_annotations(func, eval_str=True).values())
     if args := get_args(params[0]):
         ConnectionState.parsers[args[0].MSG] = func
     elif params[0].MSG not in SERVICE_EMSGS | {NoMsg.NONE}:

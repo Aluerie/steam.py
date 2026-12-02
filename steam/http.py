@@ -61,7 +61,7 @@ class HTTPClient:
         self.api_key: str | None = None
         self.language: Language = options.get("language", Language.English)
 
-        self.logged_in = False
+        self._login_token: str | None = None  # the access token the cookies were made from
         self.user_agent = (
             f"steam.py/{__version__} client (https://github.com/Gobot1234/steam.py), "
             f"Python/{version_info.major}.{version_info.minor}, aiohttp/{aiohttp.__version__}"
@@ -77,6 +77,7 @@ class HTTPClient:
             connector=self.connector,
             json_serialize=JSON_DUMPS,
         )
+        self._login_token = None  # the new session has no cookies
 
     async def request(
         self,
@@ -188,14 +189,15 @@ class HTTPClient:
     @utils.call_once(wait=True)
     async def login(self) -> None:
         jar = self._session.cookie_jar
-        steam_login_secure = urllib.parse.quote(f"{self.user.id64}||{await self._client._state.ws.access_token()}")
+        token = await self._client._state.ws.access_token()
+        steam_login_secure = urllib.parse.quote(f"{self.user.id64}||{token}")
         for url in (URL.COMMUNITY, URL.STORE, URL.HELP):
             jar.update_cookies(SimpleCookie(f"steamLoginSecure={steam_login_secure}"), url)
             jar.update_cookies(SimpleCookie(f"sessionid={self.session_id}"), url)
-        self.logged_in = True
+        self._login_token = token
 
     async def ensure_logged_in(self) -> None:
-        if self.logged_in:
+        if self._login_token is not None and not utils.jwt_expires_soon(self._login_token):
             return
         await self._client._state.login_complete.wait()
         await self.login()
