@@ -66,3 +66,13 @@
   border-top: none;
   text-align: center;
 }
+
+/* Same size and spacing as the emojis next to them, also reserves the space until the icons are loaded */
+.globaltoc iconify-icon,
+.sy-head-links iconify-icon {
+  display: inline-block;
+  width: 1em;
+  height: 1em;
+  margin: 0 0.2em;
+  vertical-align: -0.125em;
+}

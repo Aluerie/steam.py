@@ -1,4 +1,4 @@
-# 🚂 Welcome to steam.py's documentation
+# 🚂 Welcome to the steam.py fork's documentation
 
 steam.py is a modern, easy to use, and async ready API wrapper for the {iconify}`bi:steam` Steam API and its CMs. Heavily inspired by
 {iconify}`fa-brands:github` [discord.py](https://github.com/Rapptz/discord.py) and borrowing functionality from
@@ -38,8 +38,8 @@ faq
 :hidden:
 
 📚 steam <api>
-⌨️ steam.ext.commands <ext/commands/index>
-🔫 steam.ext.csgo <ext/csgo/index>
-🛡️ steam.ext.dota2 <ext/dota2/index>
-🎩 steam.ext.tf2 <ext/tf2/index>
+ext/commands/index
+ext/csgo/index
+ext/dota2/index
+ext/tf2/index
 ```

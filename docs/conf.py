@@ -17,7 +17,7 @@ from steam import Enum, __version__
 
 # -- Project information
 
-project = "steam.py"
+project = "steam.py (fork)"
 author = "Gobot1234"
 copyright = "2020, Gobot1234"
 release = version = __version__
@@ -78,7 +78,7 @@ resource_links = {
 # -- Options for HTML output
 
 html_theme = "shibuya"
-html_title = "steam.py"
+html_title = project
 html_favicon = "images/favicon.ico"
 html_static_path = ["_static"]
 templates_path = ["_templates"]
@@ -104,8 +104,16 @@ html_theme_options = {
             "title": "🧩 Extensions",
             "children": [
                 {"title": "⌨️ steam.ext.commands", "url": "ext/commands/index", "summary": "Bot commands framework"},
-                {"title": "🔫 steam.ext.csgo", "url": "ext/csgo/index", "summary": "CS:GO Game Coordinator client"},
-                {"title": "🛡️ steam.ext.dota2", "url": "ext/dota2/index", "summary": "Dota 2 Game Coordinator client"},
+                {
+                    "title": '<iconify-icon icon="simple-icons:counterstrike"></iconify-icon> steam.ext.csgo',
+                    "url": "ext/csgo/index",
+                    "summary": "CS:GO Game Coordinator client",
+                },
+                {
+                    "title": '<iconify-icon icon="thesvg-color:dota-2"></iconify-icon> steam.ext.dota2',
+                    "url": "ext/dota2/index",
+                    "summary": "Dota 2 Game Coordinator client",
+                },
                 {"title": "🎩 steam.ext.tf2", "url": "ext/tf2/index", "summary": "TF2 Game Coordinator client"},
             ],
         },
