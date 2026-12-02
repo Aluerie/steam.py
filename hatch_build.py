@@ -49,9 +49,11 @@ def render_metadata(version: str, root: Path) -> str:
     """Return the source of ``steam/__metadata__.py`` for ``version``.
 
     Pre-release versions get the git commit count and short hash appended when ``root`` is a git checkout.
+    A local version label, e.g. ``+fork.1``, is kept in ``__version__`` but isn't a part of ``version_info``.
     """
+    public, _, local = version.partition("+")
     try:
-        end_char: str = re.findall(r"\d+.\d+.\d+([^\d]+).*", version)[0]
+        end_char: str = re.findall(r"\d+.\d+.\d+([^\d]+).*", public)[0]
     except IndexError:
         release_level = "final"
         end_char = " "  # if this was empty, str.split would raise a ValueError
@@ -64,9 +66,9 @@ def render_metadata(version: str, root: Path) -> str:
             pass
         else:
             if commit_count and commit_hash:
-                version = f"{version}{commit_count}+g{commit_hash}"
+                version = f"{public}{commit_count}+{f'{local}.' if local else ''}g{commit_hash}"
 
-    major, minor, micro = version.split(".", maxsplit=2)
+    major, minor, micro = public.split(".", maxsplit=2)
     micro = micro.split(end_char, maxsplit=1)[0]
     return TEMPLATE.format(version=version, major=major, minor=minor, micro=micro, release_level=release_level)
 
