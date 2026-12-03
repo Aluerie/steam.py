@@ -400,6 +400,15 @@ Announcements
     :inherited-members:
 
 
+Rich Presence
+~~~~~~~~~~~~~~~
+
+.. attributetable:: RichPresenceLocalization
+
+.. autoclass:: RichPresenceLocalization()
+    :members:
+
+
 Badge
 ~~~~~~~~~~~~~~~
 

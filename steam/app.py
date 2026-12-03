@@ -33,6 +33,7 @@ from .enums import *
 from .id import _ID64_TO_ID32, id64_from_url
 from .models import CDNAsset, DescriptionMixin, _IOMixin
 from .protobufs import client_server, player
+from .rich_presence import RichPresenceLocalization
 from .tag import Category, Tag
 from .types.id import *
 from .utils import DateTime
@@ -1348,6 +1349,26 @@ class PartialApp(App[NameT]):
         assert badge_def
         assert badge_rewards
         return [*badge_def.badges, *badge_rewards.badges]
+
+    async def rich_presence_localization(self, *, language: Language | None = None) -> RichPresenceLocalization:
+        """Fetch the strings this app's rich presence is displayed with.
+
+        Steam doesn't allow this for anonymous accounts.
+
+        .. code:: python
+
+            localization = await user.app.rich_presence_localization()
+            print(localization.format(user.rich_presence))  # e.g. "Ranked: Lvl 12 Juggernaut"
+
+        Parameters
+        ----------
+        language
+            The language to fetch the strings in. If ``None``, the current language will be used.
+        """
+        token_lists = await self._state.fetch_app_rich_presence_localization(self.id, language)
+        return RichPresenceLocalization(
+            self, ((token.name, token.value) for token_list in token_lists for token in token_list.tokens)
+        )
 
     async def legacy_cd_key(self) -> str:
         """Fetch the legacy CD key for this app."""

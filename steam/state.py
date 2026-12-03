@@ -2053,6 +2053,16 @@ class ConnectionState:
             raise WSException(msg)
         return msg.definitions
 
+    async def fetch_app_rich_presence_localization(
+        self, app_id: AppID, language: Language | None
+    ) -> list[community.GetAppRichPresenceLocalizationResponse.TokenList]:
+        msg: community.GetAppRichPresenceLocalizationResponse = await self.ws.send_um_and_wait(
+            community.GetAppRichPresenceLocalizationRequest(appid=app_id, language=(language or self.language).api_name)
+        )
+        if msg.result != Result.OK:
+            raise WSException(msg)
+        return msg.token_lists
+
     async def fetch_friend_thoughts(self, app_id: AppID) -> reviews.GetFriendsRecommendedAppResponse:
         msg: reviews.GetFriendsRecommendedAppResponse = await self.ws.send_um_and_wait(
             reviews.GetFriendsRecommendedAppRequest(appid=app_id)

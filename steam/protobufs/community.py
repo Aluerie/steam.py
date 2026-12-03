@@ -157,3 +157,23 @@ class GetAvatarHistoryResponse(UnifiedMessage, um_name="Community.GetAvatarHisto
         timestamp: int = betterproto.uint32_field(3)
 
     avatars: list[AvatarData] = betterproto.message_field(1)
+
+
+class GetAppRichPresenceLocalizationRequest(UnifiedMessage, um_name="Community.GetAppRichPresenceLocalization"):
+    appid: int = betterproto.int32_field(1)
+    language: str = betterproto.string_field(2)
+
+
+class GetAppRichPresenceLocalizationResponse(UnifiedMessage, um_name="Community.GetAppRichPresenceLocalization"):
+    @dataclass(eq=False, repr=False)
+    class Token(betterproto.Message):
+        name: str = betterproto.string_field(1)
+        value: str = betterproto.string_field(2)
+
+    @dataclass(eq=False, repr=False)
+    class TokenList(betterproto.Message):
+        language: str = betterproto.string_field(1)
+        tokens: "list[GetAppRichPresenceLocalizationResponse.Token]" = betterproto.message_field(2)
+
+    appid: int = betterproto.int32_field(1)
+    token_lists: list[TokenList] = betterproto.message_field(2)
