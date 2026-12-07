@@ -11,7 +11,7 @@ import random
 import weakref
 from collections import defaultdict, deque
 from collections.abc import AsyncGenerator, Callable, Iterable, Sequence
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, suppress
 from copy import copy
 from datetime import datetime, timedelta
 from itertools import count
@@ -19,6 +19,7 @@ from operator import attrgetter
 from typing import TYPE_CHECKING, Any, Final, Generic, Protocol, TypeVar, cast, get_args
 from zlib import crc32
 
+import aiohttp
 from yarl import URL as URL_
 
 from . import utils
@@ -2532,18 +2533,34 @@ class ConnectionState:
         branch: str = "public",
         password_hash: str = "",
     ) -> Manifest:
-        servers = await self.cs_servers()
+        """Fetch a manifest from the first content server that serves it.
 
+        A server that can't be reached, fails or sends something that isn't a manifest is dropped from the list,
+        and the next one is tried. A 4xx response moves on to the next server too, but keeps the server.
+        """
+        servers = await self.cs_servers()
+        if not servers:  # all dropped by earlier calls: ask Steam for a fresh list
+            del self._cs_servers
+            servers = await self.cs_servers()
+
+        error: Exception | None = None
         for server in tuple(servers):
             try:
                 return await server.fetch_manifest(app_id, id, depot_id, name, branch, password_hash)
             except HTTPException as exc:
-                if 500 <= exc.status <= 599:
-                    del servers[0]
-                else:
-                    raise
+                error = exc
+                log.debug("Content server %s returned %d for manifest %d", server.url, exc.status, id)
+                if exc.status < 500:
+                    continue
+            except (aiohttp.ClientError, TimeoutError, RuntimeError) as exc:  # RuntimeError: not a valid manifest
+                error = exc
+                log.debug("Content server %s failed to send manifest %d: %r", server.url, id, exc)
+            with suppress(ValueError):  # another call may have dropped it already
+                servers.remove(server)
 
-        return await self.fetch_manifest(app_id, id, depot_id, name, branch, password_hash)
+        if error is None:
+            raise RuntimeError("Steam returned no content servers")
+        raise error
 
     async def fetch_manifests(
         self, app_id: AppID, branch_name: str, password: str | None, limit: int | None, password_hash: str = ""

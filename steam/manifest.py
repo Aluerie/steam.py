@@ -36,6 +36,7 @@ from .enums import (
     PackageStatus,
     ReviewType,
 )
+from .errors import HTTPException
 from .id import ID
 from .models import CDNAsset, _IOMixin
 from .package import PartialPackage
@@ -743,6 +744,8 @@ class ContentServer(ID):  # is there any point having this inherit steamid?
 
     async def get(self, path: str) -> bytes:
         async with self._state.http._session.get(self.url / path) as r:
+            if r.status >= 400:  # don't hand an error page to code that expects a manifest or a chunk
+                raise HTTPException(r, None)
             return await r.read()
 
     async def fetch_manifest(
