@@ -219,6 +219,8 @@ RAISED_EXCEPTIONS: Final = (
 )
 # how long after logging in to wait for Steam to send everything ``on_ready`` needs before dispatching it anyway
 READY_TIMEOUT: Final = 60
+# Steam sometimes ignores requests for users, e.g. right after a quick relogin, so ask again after this long
+USER_RESEND_DELAY: Final = 5
 # logon results that won't change by retrying, i.e. a wrong password or a revoked refresh token
 LOGIN_REJECTED_RESULTS: Final = frozenset(
     {
@@ -979,21 +981,8 @@ class SteamWebSocket:
             log.debug("Sending %r to change UI mode", ui_mode_msg)
             await self.send_proto(ui_mode_msg)
 
-    async def fetch_users(
-        self, user_id64s: Iterable[ID64]
-    ) -> AsyncGenerator[tuple[friends.CMsgClientPersonaStateFriend, int], None]:
-        """Yield every requested user once, in the order requested, with the status flags of the message they came in."""
-        futs: list[asyncio.Future[friends.CMsgClientPersonaState]] = []
-        user_id64s = dict.fromkeys(user_id64s)
-
-        def callback(msg: friends.CMsgClientPersonaState, user_id64: ID64) -> bool:
-            return any(friend.friendid == user_id64 for friend in msg.friends)
-
+    async def _request_users(self, user_id64s: list[ID64]) -> None:
         for user_id64_chunk in utils.as_chunks(user_id64s, 100):
-            futs += [
-                self.wait_for(friends.CMsgClientPersonaState, check=partial(callback, user_id64=user_id64))
-                for user_id64 in user_id64_chunk
-            ]
             await self.send_proto(
                 friends.CMsgClientRequestFriendData(
                     # enum EClientPersonaStateFlag {
@@ -1017,9 +1006,43 @@ class SteamWebSocket:
                 ),
             )
 
+    async def fetch_users(
+        self, user_id64s: Iterable[ID64]
+    ) -> AsyncGenerator[tuple[friends.CMsgClientPersonaStateFriend, int], None]:
+        """Yield every requested user once, in the order requested, with the status flags of the message they came in.
+
+        Steam sometimes doesn't answer for some of the users, mostly when the account logged in again within seconds,
+        so those are requested again every :data:`USER_RESEND_DELAY` seconds, for up to 60 seconds in total.
+        """
+        user_id64s = list(dict.fromkeys(user_id64s))
+
+        def callback(msg: friends.CMsgClientPersonaState, user_id64: ID64) -> bool:
+            return any(friend.friendid == user_id64 for friend in msg.friends)
+
+        futs: dict[ID64, asyncio.Future[friends.CMsgClientPersonaState]] = {
+            user_id64: self.wait_for(friends.CMsgClientPersonaState, check=partial(callback, user_id64=user_id64))
+            for user_id64 in user_id64s
+        }
+        try:
+            async with asyncio.timeout(60):
+                missing = user_id64s
+                while missing:
+                    await self._request_users(missing)
+                    await asyncio.wait([futs[user_id64] for user_id64 in missing], timeout=USER_RESEND_DELAY)
+                    missing = [user_id64 for user_id64 in missing if not futs[user_id64].done()]
+                    if missing:
+                        log.debug(
+                            "Steam didn't send %d of the requested users within %ds, asking again",
+                            len(missing),
+                            USER_RESEND_DELAY,
+                        )
+        finally:
+            for fut in futs.values():
+                fut.cancel()  # does nothing to the ones that are done
+
         users: dict[int, tuple[friends.CMsgClientPersonaStateFriend, int]] = {}
         # the users come in groups, so many futures have the same message
-        for msg in {id(msg): msg for msg in await asyncio.wait_for(asyncio.gather(*futs), timeout=60)}.values():
+        for msg in {id(msg): msg for msg in (fut.result() for fut in futs.values())}.values():
             if msg.result not in (Result.OK, Result.Invalid):  # not sure if checking this is even useful
                 raise WSException(msg)
 

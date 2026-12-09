@@ -125,6 +125,29 @@ async def test_login_timeout_closes_the_connection(monkeypatch: pytest.MonkeyPat
         assert not cm.sockets[1].closed
 
 
+@pytest.mark.parametrize("ignored_request", [0, 1], ids=["own user", "friends"])
+async def test_ignored_user_request_is_sent_again(monkeypatch: pytest.MonkeyPatch, ignored_request: int) -> None:
+    monkeypatch.setattr("steam.gateway.USER_RESEND_DELAY", 0.1)
+    requests = 0
+
+    def setup(cm: FakeCM) -> None:
+        def on_message(_: FakeSocket, message: ProtobufMessage) -> bool:
+            nonlocal requests
+            if not isinstance(message, friends.CMsgClientRequestFriendData):
+                return False
+            requests += 1
+            # Steam ignores requests like this after a quick relogin
+            return requests == ignored_request + 1
+
+        cm.on_message = on_message
+
+    # connect waits up to 5s for ready, well before the 60s timeouts
+    async with connect(client := steam.Client(), setup=setup) as cm:
+        assert len(cm.sockets) == 1
+        assert requests == 3
+        assert {friend.id for friend in await client.user.friends()} == {1, 2, 3}
+
+
 async def test_old_connection_cannot_close_the_new_one() -> None:
     client = steam.Client()
     async with connect(client) as cm:
