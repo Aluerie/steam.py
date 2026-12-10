@@ -149,10 +149,11 @@ class Hero(IntEnum):
     PrimalBeast = 137
     Muerta = 138
     Kez = 145
+    BexBogg = 150
     Largo = 155
 
     @classproperty
-    def DISPLAY_NAMES(cls: type[Self]) -> Mapping[Hero, str]:
+    def DISPLAY_NAMES(cls: type[Self]) -> Mapping[Hero, str]:  # type: ignore
         return {
             cls.NONE: "None",  # happens when player disconnects or hasn't picked yet.
             cls.AntiMage: "Anti-Mage",
@@ -281,6 +282,7 @@ class Hero(IntEnum):
             cls.PrimalBeast: "Primal Beast",
             cls.Muerta: "Muerta",
             cls.Kez: "Kez",
+            cls.BexBogg: "Bex & Bogg",
             cls.Largo: "Largo",
         }
 
@@ -300,7 +302,7 @@ class Hero(IntEnum):
         return bool(self.value)
 
     @classproperty
-    def NPC_NAMES(cls: type[Self]) -> Mapping[Hero, str]:
+    def NPC_NAMES(cls: type[Self]) -> Mapping[Hero, str]:  # type: ignore
         return {
             cls.AntiMage: "npc_dota_hero_antimage",
             cls.Axe: "npc_dota_hero_axe",
@@ -428,6 +430,7 @@ class Hero(IntEnum):
             cls.PrimalBeast: "npc_dota_hero_primal_beast",
             cls.Muerta: "npc_dota_hero_muerta",
             cls.Kez: "npc_dota_hero_kez",
+            cls.BexBogg: "npc_dota_hero_bex",
             cls.Largo: "npc_dota_hero_largo",
         }
 
