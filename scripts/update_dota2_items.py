@@ -59,13 +59,13 @@ class Item(IntEnum):
 {members}
 
     @classproperty
-    def DISPLAY_NAMES(cls: type[Self]) -> Mapping[Item, str]:  # type: ignore
+    def DISPLAY_NAMES(cls: type[Self]) -> Mapping[Item, str]:
         return {{
 {display_names}
         }}
 
     @classproperty
-    def INTERNAL_NAMES(cls: type[Self]) -> Mapping[Item, str]:  # type: ignore
+    def INTERNAL_NAMES(cls: type[Self]) -> Mapping[Item, str]:
         return {{
 {internal_names}
         }}
