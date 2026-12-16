@@ -1033,10 +1033,11 @@ class SteamWebSocket:
                     await self._request_users(missing)
                     await asyncio.wait([futs[user_id64] for user_id64 in missing], timeout=USER_RESEND_DELAY)
                     missing = [user_id64 for user_id64 in missing if not futs[user_id64].done()]
-                    if missing:
-                        log.debug(
-                            "Steam didn't send %d of the requested users within %ds, asking again",
+                    if missing:  # rare, and nothing else says why a login or reconnect takes long
+                        log.info(
+                            "Steam didn't send %d of the %d requested users within %ds, asking again",
                             len(missing),
+                            len(user_id64s),
                             USER_RESEND_DELAY,
                         )
         finally:
