@@ -32,7 +32,7 @@ from .comment import Comment
 from .enums import *
 from .errors import *
 from .friend import Friend
-from .gateway import CMServer, ConnectionClosed, Msgs, ProtoMsgs, SteamWebSocket, unpack_multi
+from .gateway import READY_TIMEOUT, CMServer, ConnectionClosed, Msgs, ProtoMsgs, SteamWebSocket, unpack_multi
 from .group import Group, GroupMember
 from .guard import *
 from .id import _ID64_TO_ID32, ID, parse_id64
@@ -276,6 +276,7 @@ class ConnectionState:
         self.handled_chat_groups.clear()
         self.handled_licenses.clear()
         self.handled_wallet.clear()
+        self._unloaded_friends: set[ID64] = set()  # friends Steam didn't send after logging in
 
     @property  # not cached, every reconnect makes a new websocket
     def ws(self) -> SteamWebSocket:
@@ -418,6 +419,7 @@ class ConnectionState:
                             if is_load:
                                 client_user_friends.append(id.id64)
                             else:
+                                self._unloaded_friends.discard(id.id64)
                                 is_new = id.id not in self.user._friends
                                 friend = self._store_friend(await self.fetch_user(id.id64))
                                 if is_new:
@@ -466,6 +468,7 @@ class ConnectionState:
                             try:
                                 invite = self.invites.pop(id.id64)
                             except KeyError:
+                                self._unloaded_friends.discard(id.id64)
                                 friend = self.user._friends.pop(id.id, None)
                                 if friend is None:
                                     log.debug("Unknown friend %s removed", id)
@@ -489,8 +492,47 @@ class ConnectionState:
                     self.dispatch("invite_decline", invite)
 
         if is_load:
-            self.user._friends = {user.id: Friend(self, user) for user in await self.fetch_users(client_user_friends)}
+            await self._load_friends(client_user_friends)
             self.handled_friends.set()
+
+    async def _load_friends(self, user_id64s: list[ID64]) -> None:
+        """Replace the friends with the ones from a full friends list.
+
+        Right after a maintenance Steam didn't send them for a whole minute, and the web API fallback needs an API key,
+        which limited accounts can't have. Then keep the friends from before the reconnect and ask for the rest again in
+        the background.
+        """
+        try:
+            users = await self.fetch_users(user_id64s)
+        except Exception as exc:
+            old = self.user._friends
+            self.user._friends = {id: old[id] for id in map(_ID64_TO_ID32, user_id64s) if id in old}
+            self._unloaded_friends = {id64 for id64 in user_id64s if _ID64_TO_ID32(id64) not in old}
+            log.warning(
+                "Failed to fetch the friends (%s: %s), kept %d from before the reconnect, %d still missing",
+                type(exc).__name__,
+                exc,
+                len(self.user._friends),
+                len(self._unloaded_friends),
+            )
+            if self._unloaded_friends:
+                self.ws.tg.create_task(self._load_missing_friends(), name="steam.py: load missing friends")
+        else:
+            self.user._friends = {user.id: Friend(self, user) for user in users}
+
+    async def _load_missing_friends(self) -> None:
+        while self._unloaded_friends:
+            await asyncio.sleep(READY_TIMEOUT)
+            try:
+                users = await self.fetch_users(self._unloaded_friends)
+            except Exception as exc:
+                log.debug("Failed to fetch the %d missing friends again", len(self._unloaded_friends), exc_info=exc)
+                continue
+            for user in users:
+                if user.id64 in self._unloaded_friends:  # not removed in the meantime
+                    self._unloaded_friends.discard(user.id64)
+                    self._store_friend(user)
+            log.info("Fetched the friends that were missing after logging in")
 
     @requires_intent(Intents.Messages | Intents.Users)
     async def handle_user_message(self, msg: friend_messages.IncomingMessageNotification) -> None:

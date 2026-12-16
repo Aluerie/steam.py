@@ -258,6 +258,42 @@ async def test_own_updates(cls: type[steam.Client]) -> None:
         assert client.user.name == "new name"
 
 
+async def test_friends_steam_does_not_send_after_reconnect(monkeypatch: pytest.MonkeyPatch) -> None:
+    for name in ("steam.gateway.READY_TIMEOUT", "steam.state.READY_TIMEOUT", "steam.gateway.USER_FETCH_TIMEOUT"):
+        monkeypatch.setattr(name, 0.3)
+    monkeypatch.setattr("steam.gateway.USER_RESEND_DELAY", 0.1)
+    client = steam.Client()
+    ignoring = False
+
+    def setup(cm: FakeCM) -> None:
+        def on_message(_: FakeSocket, message: ProtobufMessage) -> bool:
+            # like after the 2026-12-15 maintenance: the own user came, the friends didn't
+            return (
+                ignoring
+                and isinstance(message, friends.CMsgClientRequestFriendData)
+                and id64(ME) not in message.friends
+            )
+
+        cm.on_message = on_message
+
+    async def no_web_api_key(*_: Any) -> Any:
+        raise RuntimeError("You must have a premium Steam account or validated email address to use this method")
+        yield
+
+    async with connect(client, setup=setup) as cm:
+        client.http.get_users = no_web_api_key  # type: ignore
+        ignoring = True
+        cm.relationships[4] = FriendRelationship.Friend  # added while disconnected
+        del cm.relationships[3]  # removed while disconnected
+        await cm.reconnect()
+        await until(lambda: client._state.handled_friends.is_set())
+        assert {friend.id for friend in await client.user.friends()} == {1, 2}
+
+        ignoring = False
+        await until(lambda: not client._state._unloaded_friends)
+        assert {friend.id for friend in await client.user.friends()} == {1, 2, 4}
+
+
 async def test_fetch_users_split_response() -> None:
     client = steam.Client()
     async with connect(client) as cm:

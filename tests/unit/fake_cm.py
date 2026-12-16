@@ -124,7 +124,9 @@ class FakeCM:
         self.client = client
         self.sockets: list[FakeSocket] = []
         self.events: list[tuple[str, tuple[Any, ...]]] = []
-        self.relationships = dict.fromkeys((1, 2, 3), steam.FriendRelationship.Friend)
+        self.relationships: dict[int, steam.FriendRelationship] = dict.fromkeys(
+            (1, 2, 3), steam.FriendRelationship.Friend
+        )
         self.heartbeat = 9
         self.on_message: Callable[[FakeSocket, ProtobufMessage], bool | None] = lambda *_: False
         self.login: asyncio.Task[None]

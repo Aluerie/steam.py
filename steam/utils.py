@@ -281,6 +281,7 @@ def call_once(func: F_wait | None = None, /, *, wait: bool = False) -> F_wait | 
                     res = await func(self, *args, **kwargs)
                 except Exception as exc:
                     future.set_exception(exc)
+                    future.exception()  # the callers waiting on it get it too, without it asyncio logs it if there are none
                     raise exc
                 else:
                     future.set_result(res)

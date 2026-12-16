@@ -221,6 +221,8 @@ RAISED_EXCEPTIONS: Final = (
 READY_TIMEOUT: Final = 60
 # Steam sometimes ignores requests for users, e.g. right after a quick relogin, so ask again after this long
 USER_RESEND_DELAY: Final = 5
+# how long to keep asking for users before giving up
+USER_FETCH_TIMEOUT: Final = 60
 # logon results that won't change by retrying, i.e. a wrong password or a revoked refresh token
 LOGIN_REJECTED_RESULTS: Final = frozenset(
     {
@@ -1012,7 +1014,8 @@ class SteamWebSocket:
         """Yield every requested user once, in the order requested, with the status flags of the message they came in.
 
         Steam sometimes doesn't answer for some of the users, mostly when the account logged in again within seconds,
-        so those are requested again every :data:`USER_RESEND_DELAY` seconds, for up to 60 seconds in total.
+        so those are requested again every :data:`USER_RESEND_DELAY` seconds, for up to :data:`USER_FETCH_TIMEOUT`
+        seconds in total.
         """
         user_id64s = list(dict.fromkeys(user_id64s))
 
@@ -1024,7 +1027,7 @@ class SteamWebSocket:
             for user_id64 in user_id64s
         }
         try:
-            async with asyncio.timeout(60):
+            async with asyncio.timeout(USER_FETCH_TIMEOUT):
                 missing = user_id64s
                 while missing:
                     await self._request_users(missing)

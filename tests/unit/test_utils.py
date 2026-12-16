@@ -3,6 +3,8 @@
 
 from __future__ import annotations
 
+import asyncio
+import gc
 import random
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Any, NamedTuple
@@ -209,3 +211,22 @@ def test_steam_time_parse() -> None:
 )
 def test_parse_bb_code(input: str, tags: list[utils.BBCodeTag]) -> None:
     assert utils.parse_bb_code(input).tags == tags
+
+
+@pytest.mark.asyncio
+async def test_call_once_failure_without_waiters_is_not_logged() -> None:
+    class Fails:
+        @utils.call_once(wait=True)
+        async def method(self) -> None:
+            raise RuntimeError
+
+    loop = asyncio.get_running_loop()
+    unhandled: list[dict[str, Any]] = []
+    loop.set_exception_handler(lambda _, context: unhandled.append(context))
+    try:
+        with pytest.raises(RuntimeError):
+            await Fails().method()
+        gc.collect()
+    finally:
+        loop.set_exception_handler(None)
+    assert not unhandled
