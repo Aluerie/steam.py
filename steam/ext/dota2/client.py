@@ -20,7 +20,7 @@ if TYPE_CHECKING:
     from ...types.id import Intable
     from .enums import Hero
     from .models import User
-    from .protobufs import client_messages
+    from .protobufs import client_messages, watch
 
 __all__ = (
     "Client",
@@ -191,6 +191,28 @@ class Client(Client_):
             protos = await self._state.fetch_top_source_tv_games(lobby_ids=chunk)
             live_matches += (LiveMatch(self._state, match) for proto in protos for match in proto.game_list)
         return live_matches
+
+    async def spectate_friend_game(self, id: Intable) -> watch.SpectateFriendGameResponse:
+        """Ask the Game Coordinator for the game server of a friend's live match, as the client does to spectate it.
+
+        The response's ``server_steamid`` is what ``IDOTA2MatchStats_570/GetRealtimeStats`` takes.
+        The Game Coordinator refuses users that aren't the bot's friends.
+
+        Parameters
+        ----------
+        id
+            Steam ID of the friend in any of supported forms.
+
+        Returns
+        -------
+        The raw protobuf message: check ``watch_live_result`` before using ``server_steamid``.
+
+        Raises
+        ------
+        asyncio.TimeoutError
+            Request time-outed. The reason is usually Dota 2 Game Coordinator lagging or being down.
+        """
+        return await self._state.fetch_spectate_friend_game(self.create_partial_user(id).id64)
 
     async def matchmaking_stats(self) -> client_messages.MatchmakingStatsResponse:
         """Fetch matchmaking stats: how many players are searching for a match in each region.

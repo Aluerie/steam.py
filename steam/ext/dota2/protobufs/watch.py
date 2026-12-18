@@ -92,3 +92,31 @@ class ClientToGCMatchesMinimalRequest(GCProtobufMessage, msg=EMsg.ClientToGCMatc
 class ClientToGCMatchesMinimalResponse(GCProtobufMessage, msg=EMsg.ClientToGCMatchesMinimalResponse):
     matches: list[MatchMinimal] = betterproto.message_field(1)
     last_match: bool = betterproto.bool_field(2)
+
+
+class SpectateFriendGame(GCProtobufMessage, msg=EMsg.SpectateFriendGame):
+    steam_id: int = betterproto.fixed64_field(1)
+    live: bool = betterproto.bool_field(2)
+
+
+class SpectateFriendGameResponse(GCProtobufMessage, msg=EMsg.SpectateFriendGameResponse):
+    server_steamid: int = betterproto.fixed64_field(4)
+    watch_live_result: SpectateFriendGameResponseEWatchLiveResult = betterproto.enum_field(5)
+
+
+class SpectateFriendGameResponseEWatchLiveResult(betterproto.Enum):
+    Success = 0
+    ErrorGeneric = 1
+    ErrorNoPlus = 2
+    ErrorNotFriends = 3
+    ErrorLobbyNotFound = 4
+    ErrorSpectatorInALobby = 5
+    ErrorLobbyIsLan = 6
+    ErrorWrongLobbyType = 7
+    ErrorWrongLobbyState = 8
+    ErrorPlayerNotPlayer = 9
+    ErrorTooManySpectators = 10
+    ErrorSpectatorSwitchedTeams = 11
+    ErrorFriendsOnBothSides = 12
+    ErrorSpectatorInThisLobby = 13
+    ErrorLobbyIsLeague = 14

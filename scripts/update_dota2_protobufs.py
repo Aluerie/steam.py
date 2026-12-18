@@ -78,6 +78,8 @@ MESSAGES: Final = {
     "CMsgClientToGCMatchesMinimalResponse": "ClientToGCMatchesMinimalResponse",
     "CMsgClientToGCFindTopSourceTVGames": "ClientToGCFindTopSourceTVGames",
     "CMsgGCToClientFindTopSourceTVGamesResponse": "GCToClientFindTopSourceTVGamesResponse",
+    "CMsgSpectateFriendGame": "SpectateFriendGame",
+    "CMsgSpectateFriendGameResponse": "SpectateFriendGameResponse",
 }
 
 # Which module the types of each .proto file go to.
