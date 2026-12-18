@@ -230,11 +230,11 @@ class GCState(GCState_[Any]):  # TODO: implement basket-analogy for dota2
             watch.ClientToGCMatchesMinimalRequest(match_ids=match_ids), watch.ClientToGCMatchesMinimalResponse
         )
 
-    async def fetch_spectate_friend_game(self, steam_id: ID64) -> watch.SpectateFriendGameResponse:
+    async def fetch_spectate_friend_game(self, steam_id: ID64, *, live: bool) -> watch.SpectateFriendGameResponse:
         """Fetch the game server of a friend's live match, the way the client does to spectate it."""
         # the response carries no steam id, and it's not known yet whether the GC echoes the job id here
         return await self._send_and_wait(
-            watch.SpectateFriendGame(steam_id=steam_id, live=True), watch.SpectateFriendGameResponse, match="lock"
+            watch.SpectateFriendGame(steam_id=steam_id, live=live), watch.SpectateFriendGameResponse, match="lock"
         )
 
     async def fetch_match_details(self, match_id: int) -> client_messages.MatchDetailsResponse:

@@ -192,7 +192,7 @@ class Client(Client_):
             live_matches += (LiveMatch(self._state, match) for proto in protos for match in proto.game_list)
         return live_matches
 
-    async def spectate_friend_game(self, id: Intable) -> watch.SpectateFriendGameResponse:
+    async def spectate_friend_game(self, id: Intable, *, live: bool = False) -> watch.SpectateFriendGameResponse:
         """Ask the Game Coordinator for the game server of a friend's live match, as the client does to spectate it.
 
         The response's ``server_steamid`` is what ``IDOTA2MatchStats_570/GetRealtimeStats`` takes.
@@ -202,6 +202,9 @@ class Client(Client_):
         ----------
         id
             Steam ID of the friend in any of supported forms.
+        live
+            Whether to ask for the game without the spectator delay.
+            The Game Coordinator answers ``ErrorNoPlus`` to that unless the bot has Dota Plus.
 
         Returns
         -------
@@ -212,7 +215,7 @@ class Client(Client_):
         asyncio.TimeoutError
             Request time-outed. The reason is usually Dota 2 Game Coordinator lagging or being down.
         """
-        return await self._state.fetch_spectate_friend_game(self.create_partial_user(id).id64)
+        return await self._state.fetch_spectate_friend_game(self.create_partial_user(id).id64, live=live)
 
     async def matchmaking_stats(self) -> client_messages.MatchmakingStatsResponse:
         """Fetch matchmaking stats: how many players are searching for a match in each region.
