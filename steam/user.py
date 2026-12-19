@@ -14,8 +14,9 @@ from typing import TYPE_CHECKING, Any, Literal, cast
 from ._const import CUSTOM_APP_ID, DOCS_BUILDING, MISSING, UNIX_EPOCH, URL, TaskGroup
 from .abc import BaseUser, Messageable
 from .app import PartialApp
-from .enums import Language, PersonaState, PersonaStateFlag, Type
+from .enums import FriendRelationship, Language, PersonaState, PersonaStateFlag, Type
 from .id import _ID64_TO_ID32, ID
+from .invite import UserInvite
 from .profile import ClientUserProfile, OwnedProfileItems, ProfileInfo, ProfileItem
 from .protobufs import friend_messages, player
 from .protobufs.friends import CMsgClientPersonaStateFriend as UserProto
@@ -386,6 +387,23 @@ class ClientUser(_BaseUser):
             The ID64 of the friend to get.
         """
         return self._friends.get(_ID64_TO_ID32(id))
+
+    def get_friend_request(self, id: int, /) -> UserInvite | None:
+        """Get a friend request the client user has received and not answered yet.
+
+        :func:`~steam.on_invite` is dispatched only when the request arrives, so this finds the ones that came
+        before something was ready for them, e.g. sent before the bot knew to expect them. Accept one with
+        :meth:`UserInvite.accept`.
+
+        Parameters
+        ----------
+        id
+            The ID64 of the user who sent the request.
+        """
+        invite = self._state.invites.get(ID(id).id64)
+        if isinstance(invite, UserInvite) and invite.relationship is FriendRelationship.RequestRecipient:
+            return invite
+        return None
 
     async def inventory(
         self, app: App, /, *, context_id: int | None = None, language: Language | None = None

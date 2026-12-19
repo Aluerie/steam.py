@@ -326,6 +326,21 @@ async def test_invite_accepted_while_disconnected() -> None:
         assert {friend.id for friend in await client.user.friends()} == {1, 2, 3, 9}
 
 
+async def test_get_friend_request() -> None:
+    client = steam.Client()
+
+    def setup(cm: FakeCM) -> None:
+        cm.relationships[8] = FriendRelationship.RequestRecipient
+        cm.relationships[9] = FriendRelationship.RequestInitiator
+
+    async with connect(client, setup=setup):
+        invite = client.user.get_friend_request(id64(8))
+        assert invite is not None
+        assert invite.author.id == 8
+        assert client.user.get_friend_request(id64(9)) is None  # sent by the client user, not received
+        assert client.user.get_friend_request(id64(1)) is None  # a friend already
+
+
 async def test_friend_add_and_remove() -> None:
     client = steam.Client()
     async with connect(client) as cm:
