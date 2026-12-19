@@ -279,7 +279,8 @@ class KeepAliveHandler(threading.Thread):
                 except Exception:
                     log.exception("An error occurred while stopping the gateway. Ignoring.")
                 finally:
-                    return self.stop()
+                    self.stop()
+                return
 
             log.debug(self.msg, self.heartbeat)
             if self.loop.is_closed():
